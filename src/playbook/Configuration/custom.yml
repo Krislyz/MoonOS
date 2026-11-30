@@ -1,0 +1,372 @@
+---
+title: MoonOS
+description: Root playbook file. Collects the chosen options, runs the apply script, then sets up the firewall.
+actions:
+  # ---------------------------------------------------------------------------------------------
+  # 1. Turn the feature page choices into arguments for Apply-MoonOS.ps1.
+  #    One line per argument in Executables\moonos.args: "Name" for a switch, "Name=Value" otherwise.
+  #    Everything here runs as the signed-in user (elevated) so the file and, later, HKCU belong to them.
+  # ---------------------------------------------------------------------------------------------
+  # ---------------------------------------------------------------------------------------------
+  # 0. Precheck. Stops MoonOS on an install older than a week, and switches the edition to IoT Enterprise
+  #    when asked to. To stop, it writes Executables\moonos.abort; every script below exits when that
+  #    file exists, so the rest of the playbook then changes nothing.
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Checking this PC'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PRECHECK.ps1 -ConvertEdition
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 30
+    option: 'edition-convert'
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PRECHECK.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: 'edition-keep'
+
+  - !writeStatus: {status: 'Reading your choices'}
+  - !powerShell:
+    command: |
+      Set-Content -Path .\moonos.args -Value 'NoExplorerRestart' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+
+  # Power
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'SkipPowerScheme' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: '!power-max'
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'KeepHibernation' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: '!disable-hibernation'
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'DisableCoreIsolation' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: 'disable-core-isolation'
+
+  # Updates and components
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'NoDriverUpdates' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: 'no-driver-updates'
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'KeepEdge' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: 'edge-keep'
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'RemoveWebView' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: 'edge-remove-all'
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'WebViewAudioFix' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: 'audio-fix-yes'
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'InstallStore' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: 'install-store'
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'SkipFonts' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: '!install-fonts'
+
+  # Network
+  - !powerShell:
+    command: |
+      Add-Content -Path .\moonos.args -Value 'NcsiMode=Listener' -Encoding ASCII
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    option: 'ncsi-listener'
+
+  # ---------------------------------------------------------------------------------------------
+  # 2. Browser. Before the apply step on purpose: if the install fails, BROWSER.ps1 adds KeepEdge to
+  #    moonos.args so Edge is not removed and the PC still has a browser.
+  #    powershell.exe is started explicitly with -ExecutionPolicy Bypass because a clean Windows install
+  #    has the Restricted policy, which refuses every .ps1 file.
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Installing LibreWolf', option: 'browser-librewolf'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser LibreWolf
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 120
+    option: 'browser-librewolf'
+  - !writeStatus: {status: 'Installing Waterfox', option: 'browser-more&browser-waterfox'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Waterfox
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 120
+    option: 'browser-more&browser-waterfox'
+  - !writeStatus: {status: 'Installing Firefox', option: 'browser-firefox'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Firefox
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 120
+    option: 'browser-firefox'
+  - !writeStatus: {status: 'Installing Brave', option: 'browser-brave'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Brave
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 120
+    option: 'browser-brave'
+  - !writeStatus: {status: 'Installing Chromium', option: 'browser-more&browser-chromium'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Chromium
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 120
+    option: 'browser-more&browser-chromium'
+  - !writeStatus: {status: 'Installing Opera', option: 'browser-more&browser-opera'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Opera
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 120
+    option: 'browser-more&browser-opera'
+
+  # ---------------------------------------------------------------------------------------------
+  # 3. Apply
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Applying MoonOS settings'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\RUN.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 200
+
+  # TI.ps1 runs as TrustedInstaller (the default when no runas is given) and does what an administrator
+  # cannot: registry writes Apply-MoonOS.ps1 was refused, the Game Bar presence writer, and the switches that
+  # stop Windows Update reinstalling Outlook, Dev Home and Teams. It is a file because AME Wizard strips every
+  # double quote from an inline command. Keep inline commands in this file free of double quotes.
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\TI.ps1
+    exeDir: true
+    wait: true
+
+  # ---------------------------------------------------------------------------------------------
+  # 3b. Apps ticked on the app pages. Each one is downloaded from its maker and checked before it runs.
+  #     A failed install is logged and skipped; it does not stop the playbook.
+  # ---------------------------------------------------------------------------------------------
+  # Always, before any app: the Visual C++ runtimes, the .NET desktop runtime and the old DirectX libraries.
+  - !writeStatus: {status: 'Installing runtimes'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Redists
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 60
+  - !writeStatus: {status: 'Installing Steam', option: 'app-steam'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Steam
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-steam'
+  - !writeStatus: {status: 'Installing Epic Games', option: 'app-epic'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App EpicGames
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-epic'
+  - !writeStatus: {status: 'Installing Discord', option: 'app-discord'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Discord
+    exeDir: true
+    wait: true
+    runas: currentUser
+    weight: 40
+    option: 'app-discord'
+  - !writeStatus: {status: 'Installing Discord Canary', option: 'app-discord-canary'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App DiscordCanary
+    exeDir: true
+    wait: true
+    runas: currentUser
+    weight: 40
+    option: 'app-discord-canary'
+  # Spotify (like Discord above) installs into the user profile, and its installer refuses to run elevated.
+  - !writeStatus: {status: 'Installing Spotify', option: 'app-spotify'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Spotify
+    exeDir: true
+    wait: true
+    runas: currentUser
+    weight: 40
+    option: 'app-spotify'
+  - !writeStatus: {status: 'Installing Notepad++', option: 'app-notepadpp'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App NotepadPlusPlus
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-notepadpp'
+  - !writeStatus: {status: 'Installing qBittorrent', option: 'app-qbittorrent'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App qBittorrent
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-qbittorrent'
+  - !writeStatus: {status: 'Installing VLC', option: 'app-vlc'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App VLC
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-vlc'
+  - !writeStatus: {status: 'Installing NanaZip', option: 'app-nanazip'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App NanaZip
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-nanazip'
+  - !writeStatus: {status: 'Installing WinRAR', option: 'app-winrar'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App WinRAR
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-winrar'
+  - !writeStatus: {status: 'Installing Tailscale', option: 'app-tailscale'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Tailscale
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-tailscale'
+  - !writeStatus: {status: 'Installing Claude', option: 'app-claude'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Claude
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-claude'
+  - !writeStatus: {status: 'Installing ChatGPT', option: 'app-chatgpt'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App ChatGPT
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
+    option: 'app-chatgpt'
+
+  # The glass taskbar. It needs the Visual C++ runtime, which the runtimes step above installed; the program
+  # itself goes into the user profile, so it runs without elevation.
+  - !writeStatus: {status: 'Setting up glass taskbar', option: 'glass-taskbar'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App TranslucentTB
+    exeDir: true
+    wait: true
+    runas: currentUser
+    weight: 15
+    option: 'glass-taskbar'
+
+  # ---------------------------------------------------------------------------------------------
+  # 4. Firewall
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Setting up the firewall', option: 'install-simplewall'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\FIREWALL.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 20
+    option: 'install-simplewall'
+
+  # ---------------------------------------------------------------------------------------------
+  # 5. Wallpaper, for the signed-in user and for accounts created later
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Setting the wallpaper'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WALLPAPER.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+
+  # ---------------------------------------------------------------------------------------------
+  # 6. Explorer reads several of the settings above only when it starts
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Finishing up'}
+  - !taskKill: {name: 'explorer', ignoreErrors: true}
+  - !run: {exe: 'explorer.exe', runas: 'currentUser', wait: false}

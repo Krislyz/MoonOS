@@ -1,0 +1,146 @@
+# MoonOS
+
+A quiet Windows 11. MoonOS is an AME Wizard playbook that switches off telemetry, closes Microsoft's background
+connections, sets up a firewall that blocks only what phones home, and clears out the small annoyances.
+
+It also takes Home and Pro down to what an LTSC install has: the preinstalled consumer apps, OneDrive and the
+promoted Start menu pins go, and the edition can be switched to IoT Enterprise so that every privacy policy is
+honoured.
+
+Registry, service and task changes are exported to `C:\Windows\MoonOS\backups` first, and `Revert-MoonOS.ps1` can
+put them back. Removed apps are not restored by it; they come back from the Microsoft Store.
+
+Everything MoonOS keeps on the PC lives in `C:\Windows\MoonOS`: its scripts, backups, logs, the connectivity
+listener and the wallpaper.
+
+The settings come from the AtlasOS 0.5.0 playbook, minus the parts that caused trouble on a real machine and plus
+the fixes that trouble led to. `MANIFEST.md` lists every change and where it came from.
+
+## Build
+
+```powershell
+.\build.ps1
+```
+
+This writes `MoonOS.apbx` next to the script. It needs 7-Zip or NanaZip. Use `.\build.ps1 -Test` to drop the
+Windows build check when trying it on a build that is not listed in `playbook.conf`.
+
+## Install
+
+1. Clean install Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200, 26300) with a local account. Any edition works: Home, Pro, Enterprise,
+   IoT Enterprise and IoT Enterprise LTSC 2024.
+2. Install your drivers and run Windows Update until nothing is pending. MoonOS checks this itself and refuses to start while updates are outstanding or a restart is pending. Do this within a week: MoonOS refuses
+   to run on an install that is more than 7 days old, so that nothing from earlier use is carried over.
+3. Open AME Wizard, drag `MoonOS.apbx` onto it and follow the pages. It will ask you to turn off the Windows
+   Security toggles first; Tamper Protection has to be off for the Defender settings to apply.
+4. Reboot when it finishes, then turn Tamper Protection back on.
+
+On Windows Home the edition switch takes two runs: the first one switches Home to Pro and restarts the PC, the
+second one switches Pro to IoT Enterprise and applies everything else.
+
+### About the edition switch
+
+**Switching the edition deactivates Windows.** The switch installs Microsoft's generic key for the target edition and nothing more.
+Afterwards Windows needs an IoT Enterprise licence; a Home or Pro licence does not carry over. Pick "Keep my current
+edition" if you want to stay activated on the licence you have. IoT Enterprise LTSC cannot be reached by a key
+switch; it needs its own install media.
+
+## Options
+
+AME Wizard allows at most 4 options on a page (3 with a note line, 2 with two), so browsers and apps are spread over several pages.
+
+| Page | Option | Default | Notes |
+|---|---|---|---|
+| Edition | Switch to IoT Enterprise, or keep the current edition | switch | See "About the edition switch". Editions that are already IoT Enterprise or LTSC are left alone. |
+| Power | Maximum performance power plan | off | For desktops. Costs battery life on a laptop. |
+| Power | Disable hibernation | off | Fast Startup is turned off either way. |
+| Power | Disable Core Isolation | off | Turns off VBS, memory integrity, Credential Guard and LSA protection. |
+| Updates | Block driver updates from Windows Update | off | Also blocks Wi-Fi and Bluetooth drivers. |
+| Updates | Install Microsoft Store | off | For LTSC editions, which ship without it. |
+| Updates | Install every language font | on | About 210 MB from Microsoft's CDN, a few seconds. See "Fonts". |
+| Firewall and looks | Glass taskbar | on | Installs TranslucentTB, a small open-source tray program, preset to blurred glass with a navy tint. Dark mode and the MoonOS colours are always applied. |
+| Network | Install simplewall with the MoonOS preset | on | Outbound open, inbound prompts, Windows telemetry blocked. |
+| Edge | Remove Edge and keep WebView2, remove both, or keep both | remove Edge, keep WebView2 | Without WebView2, apps built on it stop working (Xbox app, Photos editor, Teams and others). A kept Edge is debloated by policy. A kept WebView2 fetches no experiments from Microsoft; DRM video in WebView2 apps keeps working. |
+| Stream audio fix | Yes or no | yes | Known Windows bug: apps built on WebView2 can be silent when their window is streamed or recorded (Discord, OBS). The fix makes WebView2 play app sound from its main process, at the cost of its audio sandbox. No effect when WebView2 is removed. |
+| Browser (two pages) | LibreWolf, Firefox, Brave (debloated) on the first; Waterfox, Ungoogled Chromium, Opera or none on the second, reached through "Another browser" | LibreWolf | Downloaded from its maker and checked before it runs. If it fails, Edge is kept. |
+| Apps | Steam, Epic Games Launcher, Discord, Discord Canary, Spotify, Notepad++, qBittorrent, VLC, NanaZip, WinRAR, Tailscale, Claude, ChatGPT | all off | Each is downloaded from its maker and checked before it runs. WinRAR is the stock trial. ChatGPT comes from the Microsoft Store and needs winget. Claude and NanaZip appear after the next sign-in. |
+| Runtimes | No question; always installed | | Every Visual C++ runtime from 2005 to 2022 (32 and 64 bit), the .NET 10 desktop runtime and the DirectX June 2010 libraries, so games and apps do not stop to install them. Through winget where it exists, otherwise straight from Microsoft, signature checked. |
+| Connectivity | Windows check, or private check | Windows | The private check answers the Windows connectivity probe locally, so nothing goes to Microsoft. Public Wi-Fi login pages then no longer open by themselves. |
+
+## What gets removed
+
+Always, on every edition where it is present (LTSC has none of it):
+
+- Preinstalled apps: Copilot, Widgets, Teams, Outlook, Office hub, OneNote, To Do, Clipchamp, Dev Home, Power
+  Automate, News, Weather, Solitaire, Sticky Notes, People, Skype, Cortana, Get Help, Tips, Feedback Hub, Maps,
+  Clock, Sound Recorder, Films & TV, Paint 3D, 3D Viewer, Mixed Reality Portal, Family, Phone Link, Whiteboard,
+  Journal, the Xbox app, Game Bar and the other Xbox components, and the promoted third-party apps.
+- OneDrive, unless someone already has files in a OneDrive folder.
+- The Recall feature, where the PC has it.
+- The promoted pins in the Start menu (not on LTSC, which has none).
+
+Windows delivers some of these apps only after setup has finished, so a logon task removes the same list again for two weeks. If you reinstall one of them on purpose in that time, delete the task "MoonOS late app cleanup" in Task Scheduler first.
+
+Kept: Microsoft Store, App Installer, Notepad, Paint, Photos, Calculator, Snipping Tool, Terminal, Media Player,
+Camera and the media codecs.
+
+## Fonts
+
+Windows downloads the fonts for other languages on demand; MoonOS turns that service off, so it installs them up
+front instead. Adding them as Windows capabilities is slow, and not because of the download: servicing takes about
+a minute per pack. MoonOS therefore fetches Microsoft's 24 font packs from Microsoft's CDN, checks each against its
+published SHA-256 and Microsoft's signature, and copies the font files into `C:\Windows\Fonts`. That takes seconds.
+The list of download links comes from UUP dump; the files themselves come from Microsoft. Windows does not list
+fonts installed this way under optional features. If the fast route fails, Windows Update is used, the slow way.
+
+## What differs from Atlas
+
+- The UAC prompt stays on the secure desktop. Atlas turns that off, and the prompt can then open behind other windows.
+- Delivery Optimization is set to HTTP-only instead of being disabled. Store and MSIX installs stream through that
+  service and fail with `0x80070422` without it.
+- Time syncs with `time.cloudflare.com`.
+- Driver updates are left on unless you ask otherwise. With them blocked, a MediaTek Bluetooth adapter sat on
+  Microsoft's generic driver and never started.
+- Defender's block-at-first-sight setting is not touched. Defender reports a change to it as a threat.
+- On editions without Xbox Game Bar, its URL protocols point at a no-op, so starting a game no longer asks you to
+  find an app for `ms-gamingoverlay`.
+- The firewall preset is permissive on purpose. A default-deny preset broke every game and launcher.
+
+## Undo
+
+MoonOS creates a restore point named "Before MoonOS" before it changes anything. That is the coarse way back: it restores system files and the registry, but not removed Store apps or the edition. The finer way is the script below.
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+C:\Windows\MoonOS\scripts\Revert-MoonOS.ps1
+```
+
+Run it from an elevated PowerShell and reboot. It does not undo: simplewall (use its own uninstaller), the wallpaper
+(pick another in Settings), the Game Bar presence writer registration, removed apps and OneDrive (reinstall them
+from the Microsoft Store or their makers), Edge and WebView2 (`-ReinstallEdge` brings Edge back), the edition
+switch (enter your own product key in Settings to go back), and the block on Outlook, Dev Home and Teams being
+reinstalled by Windows Update. Fonts stay unless you pass `-RemoveFonts`.
+
+## Layout
+
+```
+src/playbook/playbook.conf            name, description, option pages
+src/playbook/playbook.png             256x256 icon shown in AME Wizard (placeholder for now)
+src/playbook/Configuration/custom.yml what runs, in order
+src/playbook/Executables/             PRECHECK.ps1 checks the install age and switches the edition;
+                                      Apply-MoonOS.ps1 does the work; RUN.ps1 passes it the chosen options;
+                                      BROWSER.ps1 installs the chosen browser (winget first, checked direct download as fallback);
+                                      APPS.ps1 does the same for the apps ticked on the app pages; WINGET.ps1 is their shared helper;
+                                      RemoveMSEdge\ holds the Edge and WebView2 removal scripts;
+                                      WALLPAPER.ps1 sets moonos-wallpaper.png as the desktop background;
+                                      FIREWALL.ps1 installs simplewall and writes the preset
+```
+
+## Credits and licence
+
+GPL-3.0, like the projects it builds on: [AtlasOS](https://github.com/Atlas-OS/Atlas) for the settings,
+he3als's EdgeRemover for `RemoveEdge.ps1` (used only to reinstall Edge),
+[Remove-MS-Edge](https://github.com/ShadowWhisperer/Remove-MS-Edge) by ShadowWhisperer for the Edge and WebView2
+removal (CC0, bundled unmodified in `RemoveMSEdge`), massgrave.dev for the Home to Pro edition call, and
+[simplewall](https://github.com/henrypp/simplewall) by Henry++, whose installer is bundled unmodified. MoonOS is
+not affiliated with or supported by any of them.

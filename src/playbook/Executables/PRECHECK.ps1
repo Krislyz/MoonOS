@@ -58,8 +58,8 @@ if ($ageDays -gt $MaxAgeDays) {
 }
 
 # ---------------------------------------------------------------------------------------------
-# 1b. Windows fully updated. AME Wizard's own "no pending updates" requirement never looks online and only
-#     objects to updates that are downloaded but not installed. This asks Windows Update itself.
+# 1b. Windows fully updated. AME Wizard's own "no pending updates" requirement is not in playbook.conf: it
+#     never looks online, and it stopped a PC that had nothing to install. This asks Windows Update itself.
 #     Not counted: Defender definitions (there is a new one every few hours), feature upgrades (MoonOS pins
 #     the version anyway), optional updates and drivers.
 # ---------------------------------------------------------------------------------------------

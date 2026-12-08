@@ -29,7 +29,7 @@ Windows build check when trying it on a build that is not listed in `playbook.co
 
 1. Clean install Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200, 26300) with a local account. Any edition works: Home, Pro, Enterprise,
    IoT Enterprise and IoT Enterprise LTSC 2024.
-2. Install your drivers and run Windows Update until nothing is pending. MoonOS checks this itself and refuses to start while updates are outstanding or a restart is pending. Do this within a week: MoonOS refuses
+2. Install your drivers and run Windows Update until nothing is pending. MoonOS checks this itself. If updates are still outstanding it installs them, restarts the PC and asks you to run it again; while a restart is pending it refuses to start. Do this within a week: MoonOS refuses
    to run on an install that is more than 7 days old, so that nothing from earlier use is carried over.
 3. Open AME Wizard, drag `MoonOS.apbx` onto it and follow the pages. It will ask you to turn off the Windows
    Security toggles first; Tamper Protection has to be off for the Defender settings to apply.

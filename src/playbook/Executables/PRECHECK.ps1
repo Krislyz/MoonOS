@@ -1,6 +1,8 @@
 # Runs before anything else. Two jobs:
 #
 #   1. Refuse to run on an install that is not fresh, so nothing from earlier use is carried into MoonOS.
+#      Also here: install the Windows updates that are still outstanding. When they need a restart, MoonOS
+#      restarts the PC and has to be run again.
 #   2. With -ConvertEdition, switch Windows to IoT Enterprise, the edition MoonOS is built for. There every
 #      privacy policy is honoured; Home and Pro ignore some of them (diagnostic data level 0, for one).
 #
@@ -16,6 +18,8 @@ param(
     [int]$MaxAgeDays = 7,
     # For testing only: do not ask Windows Update.
     [switch]$SkipUpdateCheck,
+    # For testing only: when updates are left, stop and name them instead of installing them.
+    [switch]$NoUpdateInstall,
     # For testing only: do not create a restore point.
     [switch]$SkipRestorePoint,
     # How long a message stays on screen before it closes by itself. 0 shows no message (for testing).
@@ -59,7 +63,8 @@ if ($ageDays -gt $MaxAgeDays) {
 
 # ---------------------------------------------------------------------------------------------
 # 1b. Windows fully updated. AME Wizard's own "no pending updates" requirement is not in playbook.conf: it
-#     never looks online, and it stopped a PC that had nothing to install. This asks Windows Update itself.
+#     never looks online, and it stopped a PC that had nothing to install. This asks Windows Update itself,
+#     and installs what is left.
 #     Not counted: Defender definitions (there is a new one every few hours), feature upgrades (MoonOS pins
 #     the version anyway), optional updates and drivers.
 # ---------------------------------------------------------------------------------------------
@@ -68,43 +73,81 @@ if (-not $SkipUpdateCheck) {
         (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')) {
         Stop-MoonOS 'MoonOS did not run. Windows is waiting for a restart to finish installing updates. Restart the PC, then run MoonOS again. Nothing was changed.'
     }
-    Note 'Asking Windows Update whether anything is still to be installed (this can take a minute or two)...'
-    # On its own thread with a time limit: a broken Windows Update can hang the search for good.
-    # Not Start-Job: under AME Wizard that failed within four seconds and left no reason (first real run).
-    $search = [powershell]::Create()
-    $null = $search.AddScript({
+    # The script prints '::searched' once the search itself has worked, so that a search that failed is not
+    # mistaken for "nothing to install". Then it prints the title of each update that counts. With $Install it
+    # goes on to download and install those, and prints '::result <code> <restart needed> <hresult>'
+    # (code 2 = installed, 3 = installed with errors, 4 = failed, 5 = aborted).
+    $wuScript = {
+        param([bool]$Install)
         $ErrorActionPreference = 'Stop'   # a failed search must end the script here, before it can report success
-        $searcher = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
+        $session = New-Object -ComObject Microsoft.Update.Session
+        $searcher = $session.CreateUpdateSearcher()
         $searcher.Online = $true
         $found = $searcher.Search("IsInstalled=0 and IsHidden=0 and Type='Software'")
         '::searched'
         $skip = 'e0789628-ce08-4437-be74-2495b842f43b', '3689bdc8-b205-4af4-8d4a-a63924c5e9d5'   # definition updates, upgrades
+        $todo = New-Object -ComObject Microsoft.Update.UpdateColl
         foreach ($u in $found.Updates) {
             if ($u.BrowseOnly) { continue }
             $ids = @($u.Categories | ForEach-Object { "$($_.CategoryID)".ToLower() })
             if (@($ids | Where-Object { $_ -in $skip }).Count) { continue }
             $u.Title
+            if ($Install) { if (-not $u.EulaAccepted) { $u.AcceptEula() }; $null = $todo.Add($u) }
         }
-    }.ToString())
-    # The script prints '::searched' once the search itself has worked, so that a search that failed is not
-    # mistaken for "nothing to install".
-    $answer = @(); $pending = @(); $why = ''
-    $handle = $search.BeginInvoke()
-    if ($handle.AsyncWaitHandle.WaitOne(240000)) {
-        try { $answer = @($search.EndInvoke($handle) | ForEach-Object { "$_" }) }
-        catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $why = $e.Message }
-        if (-not $why -and $search.Streams.Error.Count) { $why = "$($search.Streams.Error[0])" }
-        $pending = @($answer | Where-Object { $_ -ne '::searched' })
-    } else {
-        $why = 'no answer within four minutes'
-        $null = $search.BeginStop($null, $null)
+        if ($Install -and $todo.Count) {
+            $downloader = $session.CreateUpdateDownloader(); $downloader.Updates = $todo; $null = $downloader.Download()
+            $installer = $session.CreateUpdateInstaller(); $installer.Updates = $todo; $done = $installer.Install()
+            '::result {0} {1} 0x{2:X8}' -f [int]$done.ResultCode, [int][bool]$done.RebootRequired, [int]$done.HResult
+        }
+    }.ToString()
+    # On its own thread with a time limit: a broken Windows Update can hang for good.
+    # Not Start-Job: under AME Wizard that failed within four seconds and left no reason (first real run).
+    function Invoke-WindowsUpdate([bool]$Install, [int]$Minutes) {
+        $ps = [powershell]::Create()
+        $null = $ps.AddScript($wuScript).AddArgument($Install)
+        $out = @(); $why = ''
+        $handle = $ps.BeginInvoke()
+        if ($handle.AsyncWaitHandle.WaitOne($Minutes * 60000)) {
+            try { $out = @($ps.EndInvoke($handle) | ForEach-Object { "$_" }) }
+            catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $why = $e.Message }
+            if (-not $why -and $ps.Streams.Error.Count) { $why = "$($ps.Streams.Error[0])" }
+        } else {
+            $why = "no answer within $Minutes minutes"
+            $null = $ps.BeginStop($null, $null)
+        }
+        @{ Out = $out; Why = $why }
     }
-    if ($answer -notcontains '::searched') { Note "Windows Update could not be asked ($why); continuing without that check." }
-    elseif ($pending.Count) {
+
+    Note 'Asking Windows Update whether anything is still to be installed (this can take a minute or two)...'
+    $wu = Invoke-WindowsUpdate $false 4
+    $pending = @($wu.Out | Where-Object { $_ -notlike '::*' })
+    if ($wu.Out -notcontains '::searched') { Note "Windows Update could not be asked ($($wu.Why)); continuing without that check." }
+    elseif (-not $pending.Count) { Note 'Windows Update has nothing left to install.' }
+    else {
+        # 1b-2. Something is left: install it here instead of sending the user to Settings. Cumulative updates
+        #       only finish on a restart, so MoonOS then restarts the PC and has to be run again afterwards.
         $list = ($pending | Select-Object -First 6) -join "`r`n  - "
-        Stop-MoonOS "MoonOS did not run. Windows still has $($pending.Count) update(s) to install:`r`n  - $list`r`nInstall them in Settings > Windows Update, restart, then run MoonOS again. Nothing was changed."
+        $manual = 'Install them in Settings > Windows Update, restart, then run MoonOS again. MoonOS itself changed nothing.'
+        if ($NoUpdateInstall) { Stop-MoonOS "MoonOS did not run. Windows still has $($pending.Count) update(s) to install:`r`n  - $list`r`n$manual" }
+        Note "Windows still has $($pending.Count) update(s) to install:`r`n  - $list"
+        Note 'Installing them now. This can take half an hour or more; the PC is not stuck.'
+        $wu = Invoke-WindowsUpdate $true 120
+        $result = @($wu.Out | Where-Object { $_ -like '::result *' }) | Select-Object -Last 1
+        $code = ''; $restart = ''; $detail = $wu.Why
+        if ($result) { $null, $code, $restart, $hr = $result -split ' '; $detail = "result $code, $hr" }
+        Note "Windows Update install finished: $detail"
+        $restartNeeded = $restart -eq '1' -or
+            (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or
+            (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')
+        if (($code -in '2', '3') -and $restartNeeded) {
+            & shutdown.exe /r /t ($PopupSeconds + 30) /c 'MoonOS: restarting to finish installing Windows updates.' | Out-Null
+            Stop-MoonOS "MoonOS installed $($pending.Count) Windows update(s):`r`n  - $list`r`nThe PC restarts by itself in about two minutes to finish them. After the restart, run MoonOS again. MoonOS itself has changed nothing yet."
+        }
+        if ($code -ne '2') {
+            Stop-MoonOS "MoonOS did not run. It tried to install $($pending.Count) Windows update(s), and Windows Update did not finish ($detail):`r`n  - $list`r`n$manual"
+        }
+        Note 'The updates are installed and need no restart.'
     }
-    else { Note 'Windows Update has nothing left to install.' }
 }
 # ---------------------------------------------------------------------------------------------
 # Reminders. Collected here and shown once, for 30 seconds, when this script is done.

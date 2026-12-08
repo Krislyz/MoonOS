@@ -8,11 +8,12 @@ actions:
   #    Everything here runs as the signed-in user (elevated) so the file and, later, HKCU belong to them.
   # ---------------------------------------------------------------------------------------------
   # ---------------------------------------------------------------------------------------------
-  # 0. Precheck. Stops MoonOS on an install older than a week, and switches the edition to IoT Enterprise
-  #    when asked to. To stop, it writes Executables\moonos.abort; every script below exits when that
-  #    file exists, so the rest of the playbook then changes nothing.
+  # 0. Precheck. Stops MoonOS on an install older than a week, installs Windows updates that are still
+  #    outstanding (then restarts and stops), and switches the edition to IoT Enterprise when asked to.
+  #    To stop, it writes Executables\moonos.abort; every script below exits when that file exists, so the
+  #    rest of the playbook then changes nothing.
   # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Checking this PC'}
+  - !writeStatus: {status: 'Checking this PC and Windows Update'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PRECHECK.ps1 -ConvertEdition

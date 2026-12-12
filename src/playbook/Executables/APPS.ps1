@@ -68,8 +68,9 @@ $github = @{ 'User-Agent' = 'MoonOS' }
 
 try {
     # ChatGPT is not in this list: it only exists in the Microsoft Store, and its branch below handles that.
+    # Discord and Discord Canary are not in it either: winget installs them silently, see their branch below.
     $wingetIds = @{
-        Steam = 'Valve.Steam'; EpicGames = 'EpicGames.EpicGamesLauncher'; Discord = 'Discord.Discord'; DiscordCanary = 'Discord.Discord.Canary'
+        Steam = 'Valve.Steam'; EpicGames = 'EpicGames.EpicGamesLauncher'
         NotepadPlusPlus = 'Notepad++.Notepad++'; qBittorrent = 'qBittorrent.qBittorrent'; Tailscale = 'Tailscale.Tailscale'; Claude = 'Anthropic.Claude'
         VLC = 'VideoLAN.VLC'; Spotify = 'Spotify.Spotify'; NanaZip = 'M2Team.NanaZip'; WinRAR = 'RARLab.WinRAR'
     }
@@ -93,13 +94,21 @@ try {
             }
         }
         { $_ -in 'Discord', 'DiscordCanary' } {
-            # Per-user (Squirrel) install under %LOCALAPPDATA%\Discord or \DiscordCanary. Discord may start when the
-            # installer finishes. It is left running: its first start downloads the rest of the app, and closing
-            # it at that point left it broken on the first real install.
+            # Per-user (Squirrel) install under %LOCALAPPDATA%\Discord or \DiscordCanary.
+            # The installer runs WITHOUT its silent switch (-s), and winget is not used because it passes -s too.
+            # After a silent install Discord stopped at every start with "A fatal Javascript error occured:
+            # (InconsistentInstallerState) Attempt to install host that is currently running" (seen on the test
+            # VM; the Chocolatey Discord package and Akati OS report the same from the silent installer).
+            # The normal installer shows a small Discord window and opens Discord when it is done. Discord is
+            # left running: its first start downloads the rest of the app.
             $channel = if ($App -eq 'Discord') { 'stable' } else { 'canary' }
             $f = Get-File "https://discord.com/api/downloads/distributions/app/installers/latest?channel=$channel&platform=win&arch=x64" "${App}Setup.exe"
             Assert-Publisher $f 'CN=Discord Inc\.'
-            if (-not $VerifyOnly) { Install $f '-s'; Assert-Installed "$env:LOCALAPPDATA\$App\Update.exe" }
+            if (-not $VerifyOnly) {
+                # Not killed on a timeout: an installer that stays open next to the running app is not a failure.
+                [void](Start-Process -FilePath $f -PassThru).WaitForExit(600000)
+                Assert-Installed "$env:LOCALAPPDATA\$App\Update.exe"
+            }
         }
         'NotepadPlusPlus' {
             $rel = Invoke-RestMethod 'https://api.github.com/repos/notepad-plus-plus/notepad-plus-plus/releases/latest' -Headers $github

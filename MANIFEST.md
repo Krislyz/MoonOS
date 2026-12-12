@@ -287,7 +287,7 @@ winget installs each app when it is available. The table is the fallback, used w
 |---|---|---|---|
 | Steam | `cdn.cloudflare.steamstatic.com` | Authenticode, Valve Corp. | `/S` |
 | Epic Games Launcher | Epic's launcher download service (MSI) | Authenticode, Epic Games Inc. | `msiexec /qn /norestart` |
-| Discord, Discord Canary | `discord.com` download API, stable or canary channel | Authenticode, Discord Inc. | `-s`; per-user; the app is closed if the installer starts it |
+| Discord, Discord Canary | `discord.com` download API, stable or canary channel | Authenticode, Discord Inc. | none: the normal installer, not the silent one, and not winget (which installs silently too). A silent install left Discord failing at every start with "Attempt to install host that is currently running". A small Discord window shows during the install; per-user; Discord is left running |
 | Spotify | `download.scdn.co`, full x64 installer | Authenticode, Spotify AB | `/silent`; run without elevation because its installer refuses an administrator context |
 | Notepad++ | GitHub release, latest x64 installer | SHA-256 from the release and Authenticode, Notepad++ | `/S` |
 | qBittorrent | SourceForge, the project's download host | SHA-256 published on qbittorrent.org. The installer is not signed, and its PGP signature cannot be checked with what Windows ships | `/S` |

@@ -198,8 +198,42 @@ actions:
     wait: true
 
   # ---------------------------------------------------------------------------------------------
-  # 3b. Apps ticked on the app pages. Each one is downloaded from its maker and checked before it runs.
-  #     A failed install is logged and skipped; it does not stop the playbook.
+  # 4. Firewall
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Setting up the firewall', option: 'install-simplewall'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\FIREWALL.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 20
+    option: 'install-simplewall'
+
+  # ---------------------------------------------------------------------------------------------
+  # 5. Wallpaper, for the signed-in user and for accounts created later
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Setting the wallpaper'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WALLPAPER.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+
+  # ---------------------------------------------------------------------------------------------
+  # 6. Explorer reads several of the settings above only when it starts
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Restarting Explorer'}
+  - !taskKill: {name: 'explorer', ignoreErrors: true}
+  - !run: {exe: 'explorer.exe', runas: 'currentUser', wait: false}
+
+  # ---------------------------------------------------------------------------------------------
+  # 7. Runtimes, then the apps ticked on the app pages. Each one is downloaded from its maker and checked
+  #    before it runs. A failed install is logged and skipped; it does not stop the playbook.
+  #    Last on purpose: every setting is in place, the firewall filters are installed and Explorer is back
+  #    before any app starts. Discord and Spotify start themselves after their install and fetch the rest of
+  #    the app, so nothing may cut the network or the shell from under them while they do.
   # ---------------------------------------------------------------------------------------------
   # Always, before any app: the Visual C++ runtimes, the .NET desktop runtime and the old DirectX libraries.
   - !writeStatus: {status: 'Installing runtimes'}
@@ -340,34 +374,3 @@ actions:
     runas: currentUser
     weight: 15
     option: 'glass-taskbar'
-
-  # ---------------------------------------------------------------------------------------------
-  # 4. Firewall
-  # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Setting up the firewall', option: 'install-simplewall'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\FIREWALL.ps1
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 20
-    option: 'install-simplewall'
-
-  # ---------------------------------------------------------------------------------------------
-  # 5. Wallpaper, for the signed-in user and for accounts created later
-  # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Setting the wallpaper'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WALLPAPER.ps1
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-
-  # ---------------------------------------------------------------------------------------------
-  # 6. Explorer reads several of the settings above only when it starts
-  # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Finishing up'}
-  - !taskKill: {name: 'explorer', ignoreErrors: true}
-  - !run: {exe: 'explorer.exe', runas: 'currentUser', wait: false}

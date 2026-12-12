@@ -189,7 +189,7 @@ Not replicated: Atlas theme and wallpaper, Start pins layout, taskbar pins scrip
 
 ## Runtimes (playbook step, `APPS.ps1 -App Redists`)
 
-Always installed, before any app.
+Always installed, before any app. Runtimes and apps are the last steps of the playbook: every setting is applied, the firewall is installed and Explorer has been restarted before the first of them starts.
 
 | Change | Source |
 |---|---|

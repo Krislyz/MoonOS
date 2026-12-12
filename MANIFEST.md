@@ -90,6 +90,7 @@ Sections 2 to 11 are applied by `Apply-MoonOS.ps1`. A few of its registry writes
 | Change | Source |
 |---|---|
 | MAPSReporting 0, SubmitSamplesConsent 2 (never), PUA block on. Block-at-first-sight is left alone: Defender reports changes to it as `VirTool:Win32/DefenderTamperingRestore`, and it is inert with cloud protection off | `Set-MpPreference` |
+| Real-time protection turned back on (`DisableRealtimeMonitoring` false) once the settings are applied, before the runtimes, the browser and the apps are downloaded. AME Wizard has the user switch it off to start | MoonOS, `DEFENDER.ps1` |
 | SmartScreen off for Explorer and policy; Store app SmartScreen off | `Atlas-Defender-Remover.yaml` registry keys, applied without removing components |
 | Enhanced Phishing Protection off | *Microsoft* WTDS policies |
 | Family options, Device performance and health, Account protection pages hidden | `tweaks/debloat/hide-unused-security-pages.yml` |

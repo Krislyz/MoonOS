@@ -33,7 +33,10 @@ without the 7 day install age limit, for trying it again and again on a test VM.
    to run on an install that is more than 7 days old, so that nothing from earlier use is carried over.
 3. Open AME Wizard, drag `MoonOS.apbx` onto it and follow the pages. It will ask you to turn off the Windows
    Security toggles first; Tamper Protection has to be off for the Defender settings to apply.
-4. Reboot when it finishes, then turn Tamper Protection back on.
+4. Reboot when it finishes, then turn Tamper Protection back on. MoonOS turns real-time protection back on
+   itself, before it installs any program; Tamper Protection is the one switch Windows does not let a script set.
+
+Everything the install steps print is also written to `C:\Windows\MoonOS\install.log`.
 
 On Windows Home the edition switch takes two runs: the first one switches Home to Pro and restarts the PC, the
 second one switches Pro to IoT Enterprise and applies everything else.
@@ -62,7 +65,7 @@ AME Wizard allows at most 4 options on a page (3 with a note line, 2 with two), 
 | Network | Install simplewall with the MoonOS preset | on | Outbound open, inbound prompts, Windows telemetry blocked. |
 | Edge | Remove Edge and keep WebView2, remove both, or keep both | remove Edge, keep WebView2 | Without WebView2, apps built on it stop working (Xbox app, Photos editor, Teams and others). A kept Edge is debloated by policy. A kept WebView2 fetches no experiments from Microsoft; DRM video in WebView2 apps keeps working. |
 | Stream audio fix | Yes or no | yes | Known Windows bug: apps built on WebView2 can be silent when their window is streamed or recorded (Discord, OBS). The fix makes WebView2 play app sound from its main process, at the cost of its audio sandbox. No effect when WebView2 is removed. |
-| Browser (two pages) | LibreWolf, Firefox, Brave (debloated) on the first; Waterfox, Ungoogled Chromium, Opera or none on the second, reached through "Another browser" | LibreWolf | Downloaded from its maker and checked before it runs. If it cannot be installed, ungoogled Chromium with DuckDuckGo is installed instead. |
+| Browser (two pages) | Waterfox, Firefox, Brave (debloated) on the first; LibreWolf, Ungoogled Chromium, Opera or none on the second, reached through "Another browser" | Waterfox | Downloaded from its maker and checked before it runs. If it cannot be installed, ungoogled Chromium with DuckDuckGo is installed instead. |
 | Apps | Steam, Epic Games Launcher, Discord, Discord Canary, Spotify, Notepad++, qBittorrent, VLC, NanaZip, WinRAR, Tailscale, Claude, ChatGPT | all off | Each is downloaded from its maker and checked before it runs; a failed install is tried three times. WinRAR is the stock trial. ChatGPT comes from the Microsoft Store and needs winget. Claude and NanaZip appear after the next sign-in. |
 | Runtimes | No question; always installed | | Every Visual C++ runtime from 2005 to 2022 (32 and 64 bit), the .NET 10 desktop runtime and the DirectX June 2010 libraries, so games and apps do not stop to install them. Through winget where it exists, otherwise straight from Microsoft, signature checked. |
 | Connectivity | Windows check, or private check | Windows | The private check answers the Windows connectivity probe locally, so nothing goes to Microsoft. Public Wi-Fi login pages then no longer open by themselves. |
@@ -133,7 +136,8 @@ src/playbook/Executables/             PRECHECK.ps1 checks the install age and sw
                                       APPS.ps1 does the same for the apps ticked on the app pages; WINGET.ps1 is their shared helper;
                                       RemoveMSEdge\ holds the Edge and WebView2 removal scripts;
                                       WALLPAPER.ps1 sets moonos-wallpaper.png as the desktop background;
-                                      FIREWALL.ps1 installs simplewall and writes the preset
+                                      FIREWALL.ps1 installs simplewall and writes the preset;
+                                      DEFENDER.ps1 turns real-time protection back on before the programs are installed
 ```
 
 ## Credits and licence

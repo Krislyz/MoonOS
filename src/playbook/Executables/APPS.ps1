@@ -306,6 +306,7 @@ try {
 if ($code -ne 0 -and -not $VerifyOnly -and $Attempt -lt 3) {
     Write-Output "Trying $App again in 20 seconds."
     Start-Sleep -Seconds 20
+    try { Stop-Transcript | Out-Null } catch {}   # the next attempt writes to install.log itself
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -App $App -Attempt ($Attempt + 1)
     exit $LASTEXITCODE
 }

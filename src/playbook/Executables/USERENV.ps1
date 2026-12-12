@@ -41,5 +41,9 @@ if ($env:USERNAME -like '*$' -or $env:USERPROFILE -like '*\config\systemprofile*
         Write-Output 'Environment is the SYSTEM account''s and the signed-in user could not be worked out; per-user steps may land in the wrong profile.'
     }
 }
+# Everything these scripts print also goes to one file, so a step that failed can be read without hunting for
+# AME Wizard's own log. Discord, Spotify and the glass taskbar run without elevation, cannot write there, and
+# have no entry.
+try { Start-Transcript -LiteralPath 'C:\Windows\MoonOS\install.log' -Append -ErrorAction Stop | Out-Null } catch {}
 # One line for the log, so the next report shows who each script really ran as.
 Write-Output ("Running as {0}; profile {1}" -f [Security.Principal.WindowsIdentity]::GetCurrent().Name, $env:USERPROFILE)

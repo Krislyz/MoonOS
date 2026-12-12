@@ -54,6 +54,13 @@ if (-not (Test-Path $exe)) {
 
 New-Item -ItemType Directory -Force -Path $cfg | Out-Null
 
+# A silent install makes no shortcuts (the installer skips them with /S), and simplewall starts minimized to the
+# tray, so without this it looks as if nothing was installed.
+try {
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\simplewall.lnk'))
+    $lnk.TargetPath = $exe; $lnk.WorkingDirectory = Split-Path $exe; $lnk.Save()
+} catch { Write-Output "simplewall is installed, but its Start menu shortcut could not be made: $($_.Exception.Message)" }
+
 # An existing rule set belongs to the user. Only a first install gets the preset.
 if (-not (Test-Path (Join-Path $cfg 'profile.xml'))) {
     $sys = Join-Path $env:SystemRoot 'System32'

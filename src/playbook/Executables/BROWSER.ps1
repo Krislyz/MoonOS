@@ -211,11 +211,13 @@ $again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, 
 if ($Attempt -lt 3) {
     Write-Output "Trying $Browser again in 20 seconds."
     Start-Sleep -Seconds 20
+    try { Stop-Transcript | Out-Null } catch {}   # the next attempt writes to install.log itself
     & powershell.exe @again -Browser $Browser -Attempt ($Attempt + 1)
     exit $LASTEXITCODE
 }
 if ($Browser -ne 'Chromium') {
     Write-Output "$Browser could not be installed. Installing ungoogled Chromium with DuckDuckGo instead."
+    try { Stop-Transcript | Out-Null } catch {}
     & powershell.exe @again -Browser Chromium
     exit $LASTEXITCODE
 }

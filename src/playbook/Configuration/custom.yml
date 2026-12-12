@@ -168,7 +168,19 @@ actions:
   - !run: {exe: 'explorer.exe', runas: 'currentUser', wait: false}
 
   # ---------------------------------------------------------------------------------------------
-  # 6. Runtimes, then the browser and the apps ticked on the app pages. Each one is downloaded from its maker and checked
+  # 6. Defender real-time protection back on. AME Wizard had the user switch it off; the settings are done,
+  #    and everything below is a download or an installer.
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Turning Defender back on'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\DEFENDER.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+
+  # ---------------------------------------------------------------------------------------------
+  # 7. Runtimes, then the browser and the apps ticked on the app pages. Each one is downloaded from its maker and checked
   #    before it runs. A failed install is logged and skipped; it does not stop the playbook.
   #    Last on purpose: every setting is in place, the firewall filters are installed and Explorer is back
   #    before any app starts. Discord and Spotify start themselves after their install and fetch the rest of
@@ -187,7 +199,7 @@ actions:
   # three attempts, then ungoogled Chromium with DuckDuckGo instead, then a logon task that keeps trying.
   # powershell.exe is started explicitly with -ExecutionPolicy Bypass because a clean Windows install
   # has the Restricted policy, which refuses every .ps1 file.
-  - !writeStatus: {status: 'Installing LibreWolf', option: 'browser-librewolf'}
+  - !writeStatus: {status: 'Installing LibreWolf', option: 'browser-more&browser-librewolf'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser LibreWolf
@@ -195,8 +207,8 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 120
-    option: 'browser-librewolf'
-  - !writeStatus: {status: 'Installing Waterfox', option: 'browser-more&browser-waterfox'}
+    option: 'browser-more&browser-librewolf'
+  - !writeStatus: {status: 'Installing Waterfox', option: 'browser-waterfox'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Waterfox
@@ -204,7 +216,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 120
-    option: 'browser-more&browser-waterfox'
+    option: 'browser-waterfox'
   - !writeStatus: {status: 'Installing Firefox', option: 'browser-firefox'}
   - !powerShell:
     command: |

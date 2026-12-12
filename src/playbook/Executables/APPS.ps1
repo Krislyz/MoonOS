@@ -8,13 +8,16 @@
 # Every directly downloaded installer comes from the vendor's own source over HTTPS and is checked before it runs: Authenticode
 # publisher where the vendor signs, otherwise the SHA-256 the project publishes with the release.
 #
-# A failure here changes nothing else: the reason is printed and the script exits 1.
+# A failed install is tried again, three attempts in all. A failure after that changes nothing else: the reason
+# is printed and the script exits 1.
 #
 #   -VerifyOnly   download and check the installer, then stop. Installs nothing.
+#   -Attempt      set by this script when it starts itself again; not for the command line.
 
 param(
     [Parameter(Mandatory)][ValidateSet('Steam', 'EpicGames', 'Discord', 'DiscordCanary', 'NotepadPlusPlus', 'qBittorrent', 'Tailscale', 'Claude', 'ChatGPT', 'VLC', 'Spotify', 'NanaZip', 'WinRAR', 'TranslucentTB', 'Redists')][string]$App,
-    [switch]$VerifyOnly
+    [switch]$VerifyOnly,
+    [int]$Attempt = 1
 )
 
 $ErrorActionPreference = 'Stop'
@@ -286,9 +289,15 @@ try {
     if ($VerifyOnly -and $f) { Write-Output "$App installer downloaded and verified ($([math]::Round((Get-Item $f).Length / 1MB)) MB). Nothing installed." }
     $code = 0
 } catch {
-    Write-Output "$App was not installed: $($_.Exception.Message)"
+    Write-Output "$App was not installed (attempt $Attempt of 3): $($_.Exception.Message)"
     $code = 1
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+if ($code -ne 0 -and -not $VerifyOnly -and $Attempt -lt 3) {
+    Write-Output "Trying $App again in 20 seconds."
+    Start-Sleep -Seconds 20
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -App $App -Attempt ($Attempt + 1)
+    exit $LASTEXITCODE
 }
 exit $code

@@ -115,11 +115,78 @@ actions:
     option: 'ncsi-listener'
 
   # ---------------------------------------------------------------------------------------------
-  # 2. Browser. Before the apply step on purpose: if the install fails, BROWSER.ps1 adds KeepEdge to
-  #    moonos.args so Edge is not removed and the PC still has a browser.
-  #    powershell.exe is started explicitly with -ExecutionPolicy Bypass because a clean Windows install
-  #    has the Restricted policy, which refuses every .ps1 file.
+  # 2. Apply
   # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Applying MoonOS settings'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\RUN.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 200
+
+  # TI.ps1 runs as TrustedInstaller (the default when no runas is given) and does what an administrator
+  # cannot: registry writes Apply-MoonOS.ps1 was refused, the Game Bar presence writer, and the switches that
+  # stop Windows Update reinstalling Outlook, Dev Home and Teams. It is a file because AME Wizard strips every
+  # double quote from an inline command. Keep inline commands in this file free of double quotes.
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\TI.ps1
+    exeDir: true
+    wait: true
+
+  # ---------------------------------------------------------------------------------------------
+  # 3. Firewall
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Setting up the firewall', option: 'install-simplewall'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\FIREWALL.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 20
+    option: 'install-simplewall'
+
+  # ---------------------------------------------------------------------------------------------
+  # 4. Wallpaper, for the signed-in user and for accounts created later
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Setting the wallpaper'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WALLPAPER.ps1
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+
+  # ---------------------------------------------------------------------------------------------
+  # 5. Explorer reads several of the settings above only when it starts
+  # ---------------------------------------------------------------------------------------------
+  - !writeStatus: {status: 'Restarting Explorer'}
+  - !taskKill: {name: 'explorer', ignoreErrors: true}
+  - !run: {exe: 'explorer.exe', runas: 'currentUser', wait: false}
+
+  # ---------------------------------------------------------------------------------------------
+  # 6. Runtimes, then the browser and the apps ticked on the app pages. Each one is downloaded from its maker and checked
+  #    before it runs. A failed install is logged and skipped; it does not stop the playbook.
+  #    Last on purpose: every setting is in place, the firewall filters are installed and Explorer is back
+  #    before any app starts. Discord and Spotify start themselves after their install and fetch the rest of
+  #    the app, so nothing may cut the network or the shell from under them while they do.
+  # ---------------------------------------------------------------------------------------------
+  # Always, before any app: the Visual C++ runtimes, the .NET desktop runtime and the old DirectX libraries.
+  - !writeStatus: {status: 'Installing runtimes'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Redists
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 60
+  # The browser, first of the programs. Edge is already gone at this point, so BROWSER.ps1 does not give up:
+  # three attempts, then ungoogled Chromium with DuckDuckGo instead, then a logon task that keeps trying.
+  # powershell.exe is started explicitly with -ExecutionPolicy Bypass because a clean Windows install
+  # has the Restricted policy, which refuses every .ps1 file.
   - !writeStatus: {status: 'Installing LibreWolf', option: 'browser-librewolf'}
   - !powerShell:
     command: |
@@ -174,76 +241,6 @@ actions:
     runas: currentUserElevated
     weight: 120
     option: 'browser-more&browser-opera'
-
-  # ---------------------------------------------------------------------------------------------
-  # 3. Apply
-  # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Applying MoonOS settings'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\RUN.ps1
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 200
-
-  # TI.ps1 runs as TrustedInstaller (the default when no runas is given) and does what an administrator
-  # cannot: registry writes Apply-MoonOS.ps1 was refused, the Game Bar presence writer, and the switches that
-  # stop Windows Update reinstalling Outlook, Dev Home and Teams. It is a file because AME Wizard strips every
-  # double quote from an inline command. Keep inline commands in this file free of double quotes.
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\TI.ps1
-    exeDir: true
-    wait: true
-
-  # ---------------------------------------------------------------------------------------------
-  # 4. Firewall
-  # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Setting up the firewall', option: 'install-simplewall'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\FIREWALL.ps1
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 20
-    option: 'install-simplewall'
-
-  # ---------------------------------------------------------------------------------------------
-  # 5. Wallpaper, for the signed-in user and for accounts created later
-  # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Setting the wallpaper'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WALLPAPER.ps1
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-
-  # ---------------------------------------------------------------------------------------------
-  # 6. Explorer reads several of the settings above only when it starts
-  # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Restarting Explorer'}
-  - !taskKill: {name: 'explorer', ignoreErrors: true}
-  - !run: {exe: 'explorer.exe', runas: 'currentUser', wait: false}
-
-  # ---------------------------------------------------------------------------------------------
-  # 7. Runtimes, then the apps ticked on the app pages. Each one is downloaded from its maker and checked
-  #    before it runs. A failed install is logged and skipped; it does not stop the playbook.
-  #    Last on purpose: every setting is in place, the firewall filters are installed and Explorer is back
-  #    before any app starts. Discord and Spotify start themselves after their install and fetch the rest of
-  #    the app, so nothing may cut the network or the shell from under them while they do.
-  # ---------------------------------------------------------------------------------------------
-  # Always, before any app: the Visual C++ runtimes, the .NET desktop runtime and the old DirectX libraries.
-  - !writeStatus: {status: 'Installing runtimes'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Redists
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 60
   - !writeStatus: {status: 'Installing Steam', option: 'app-steam'}
   - !powerShell:
     command: |

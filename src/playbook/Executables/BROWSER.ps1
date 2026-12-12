@@ -5,14 +5,22 @@
 # is checked before it runs: Authenticode publisher where the vendor signs, otherwise the SHA-256 the project
 # publishes with the release.
 #
-# This runs BEFORE Apply-MoonOS.ps1 on purpose. If the download or install fails, "KeepEdge" is added to
-# moonos.args, so Edge is not removed and the PC is not left without a browser.
+# This runs with the other programs, after Edge has been removed, so it must not leave the PC without a browser:
+#   1. A failed install is tried again, three attempts in all.
+#   2. If the chosen browser still fails, ungoogled Chromium is installed instead (three attempts as well).
+#   3. If that fails too (no network, most likely), a logon task tries the whole thing again at every sign-in
+#      until a browser is installed, then removes itself. Its log: C:\Windows\MoonOS\browser-retry.log
+#
+# Ungoogled Chromium ships with "No Search" as its search engine; here it gets DuckDuckGo as the preset.
 #
 #   -VerifyOnly   download and check the installer, then stop. Installs nothing.
+#   -Attempt, -Chosen   set by this script when it starts itself again; not for the command line.
 
 param(
     [Parameter(Mandatory)][ValidateSet('LibreWolf', 'Waterfox', 'Firefox', 'Brave', 'Chromium', 'Opera')][string]$Browser,
-    [switch]$VerifyOnly
+    [switch]$VerifyOnly,
+    [int]$Attempt = 1,
+    [string]$Chosen = $Browser
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,6 +74,20 @@ function Set-BravePolicy {
     }
     foreach ($k in $off.Keys) { Set-ItemProperty -Path $pol -Name $k -Value $off[$k] -Type DWord }
 }
+function Set-ChromiumSearch {
+    # Chromium reads a file named initial_preferences next to chrome.exe when it creates a profile. Checked on
+    # ungoogled Chromium 158: the settings page then shows DuckDuckGo, and the user can still change it.
+    # (A DefaultSearchProvider policy is not used: it would take the choice away from the user.)
+    # An existing file is somebody's own choice and is left alone.
+    $preset = '{"default_search_provider_data":{"template_url_data":{"short_name":"DuckDuckGo","keyword":"duckduckgo.com","url":"https://duckduckgo.com/?q={searchTerms}","suggestions_url":"https://duckduckgo.com/ac/?q={searchTerms}&type=list","favicon_url":"https://duckduckgo.com/favicon.ico","prepopulate_id":92,"safe_for_autoreplace":true}}}'
+    foreach ($dir in "$env:ProgramFiles\Chromium\Application", "$env:LOCALAPPDATA\Chromium\Application") {
+        $file = Join-Path $dir 'initial_preferences'
+        if ((Test-Path -LiteralPath (Join-Path $dir 'chrome.exe')) -and -not (Test-Path -LiteralPath $file)) {
+            try { [IO.File]::WriteAllText($file, $preset); Write-Output "DuckDuckGo set as Chromium's search engine preset ($file)." }
+            catch { Write-Output "Chromium is installed, but the DuckDuckGo preset could not be written: $($_.Exception.Message)" }
+        }
+    }
+}
 function Add-LibreWolfUpdater {
     # LibreWolf does not update itself. LibreWolf-WinUpdater does, from a logon task. Its failure must not
     # undo a browser that installed fine.
@@ -102,6 +124,7 @@ try {
     if ($viaWinget) {
         Write-Output "$Browser installed with winget."
         if ($Browser -eq 'LibreWolf') { Add-LibreWolfUpdater }
+        if ($Browser -eq 'Chromium') { Set-ChromiumSearch }
     } else { Write-Output "Downloading $Browser..." }
     # The direct route. Skipped entirely when winget has already done the job.
     switch ($(if ($viaWinget) { 'done' } else { $Browser })) {
@@ -149,7 +172,7 @@ try {
             if (-not $asset) { throw 'No x64 installer in the latest ungoogled-chromium release.' }
             $f = Get-File $asset.browser_download_url $asset.name
             Assert-Hash $f ($asset.digest -replace '^sha256:', '')
-            if (-not $VerifyOnly) { Install $f '--system-level --do-not-launch-chrome'; Assert-Installed "$env:ProgramFiles\Chromium\Application\chrome.exe" }
+            if (-not $VerifyOnly) { Install $f '--system-level --do-not-launch-chrome'; Assert-Installed "$env:ProgramFiles\Chromium\Application\chrome.exe"; Set-ChromiumSearch }
         }
         'Opera' {
             # Opera's small web installer is tagged per download and carries no signature, so the full installer
@@ -172,13 +195,43 @@ try {
     if ($VerifyOnly) { Write-Output "$Browser installer downloaded and verified ($([math]::Round((Get-Item $f).Length / 1MB)) MB). Nothing installed." }
     $code = 0
 } catch {
-    Write-Output "$Browser was not installed: $($_.Exception.Message)"
-    if (-not $VerifyOnly) {
-        Add-Content -Path (Join-Path $here 'moonos.args') -Value 'KeepEdge' -Encoding ASCII
-        Write-Output 'Microsoft Edge will be kept so this PC still has a browser.'
-    }
+    Write-Output "$Browser was not installed (attempt $Attempt of 3): $($_.Exception.Message)"
     $code = 1
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
-exit $code
+if ($VerifyOnly) { exit $code }
+
+$retryTask = 'MoonOS browser retry'
+if ($code -eq 0) {
+    Unregister-ScheduledTask -TaskName $retryTask -Confirm:$false -ErrorAction SilentlyContinue
+    exit 0
+}
+$again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Chosen', $Chosen)
+if ($Attempt -lt 3) {
+    Write-Output "Trying $Browser again in 20 seconds."
+    Start-Sleep -Seconds 20
+    & powershell.exe @again -Browser $Browser -Attempt ($Attempt + 1)
+    exit $LASTEXITCODE
+}
+if ($Browser -ne 'Chromium') {
+    Write-Output "$Browser could not be installed. Installing ungoogled Chromium with DuckDuckGo instead."
+    & powershell.exe @again -Browser Chromium
+    exit $LASTEXITCODE
+}
+# Nothing worked. Edge is gone, so keep trying at every sign-in until there is a browser. The three scripts are
+# copied out of the playbook folder, which does not have to outlive this run.
+try {
+    $keep = 'C:\Windows\MoonOS\browser'
+    if ($here -ne $keep) {
+        New-Item -ItemType Directory -Force -Path $keep | Out-Null
+        Copy-Item -LiteralPath (Join-Path $here 'BROWSER.ps1'), (Join-Path $here 'WINGET.ps1'), (Join-Path $here 'USERENV.ps1') -Destination $keep -Force
+    }
+    $who = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `"& '$keep\BROWSER.ps1' -Browser $Chosen *>> 'C:\Windows\MoonOS\browser-retry.log'`""
+    $trg = New-ScheduledTaskTrigger -AtLogOn -User $who; $trg.Delay = 'PT2M'
+    $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Register-ScheduledTask -TaskName $retryTask -Action $act -Trigger $trg -Settings $set -User $who -RunLevel Highest -Force -ErrorAction Stop | Out-Null
+    Write-Output "No browser could be installed. The logon task '$retryTask' tries again at every sign-in until one is."
+} catch { Write-Output "No browser could be installed, and the retry task could not be registered: $($_.Exception.Message)" }
+exit 1

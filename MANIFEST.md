@@ -189,7 +189,7 @@ Not replicated: Atlas theme and wallpaper, Start pins layout, taskbar pins scrip
 
 ## Runtimes (playbook step, `APPS.ps1 -App Redists`)
 
-Always installed, before any app. Runtimes and apps are the last steps of the playbook: every setting is applied, the firewall is installed and Explorer has been restarted before the first of them starts.
+Always installed, before any app. Runtimes, the browser and the apps are the last steps of the playbook: every setting is applied, the firewall is installed and Explorer has been restarted before the first of them starts. An install that fails is tried again, three attempts in all.
 
 | Change | Source |
 |---|---|
@@ -260,7 +260,7 @@ An existing simplewall profile is never overwritten.
 
 ## Browser (one choice, or none)
 
-Runs before the apply step. If the install fails, Edge removal is cancelled for that run.
+Runs with the other programs, after the runtimes; Edge has been removed by then. So a failed install does not end there: it is tried three times, then ungoogled Chromium is installed instead (three attempts too), and if that fails as well the logon task `MoonOS browser retry` repeats the whole thing at every sign-in until a browser is installed, then removes itself (log: `C:\Windows\MoonOS\browser-retry.log`).
 
 winget installs the browser when it is available (current version, installer checked against the hash in Microsoft's package list). The table is the fallback, used when winget is missing or fails.
 
@@ -270,7 +270,7 @@ winget installs the browser when it is available (current version, installer che
 | Waterfox | `cdn.waterfox.com`, version from the GitHub release tag | Authenticode, BrowserWorks Ltd | `/S` |
 | Firefox | `download.mozilla.org`, latest, en-US | Authenticode, Mozilla Corporation | `/S` |
 | Brave | `laptop-updates.brave.com` | Authenticode, Brave Software, Inc. | `/silent /install` |
-| Ungoogled Chromium | GitHub release, latest x64 installer | SHA-256 from the release | `--system-level --do-not-launch-chrome`; it has no updater |
+| Ungoogled Chromium | GitHub release, latest x64 installer | SHA-256 from the release | `--system-level --do-not-launch-chrome`; it has no updater. DuckDuckGo is preset as its search engine through an `initial_preferences` file next to `chrome.exe` (ungoogled Chromium's own default is "No Search"); the user can change it |
 | Opera | `get.geo.opera.com` release archive, latest x64 full installer | published SHA-256 and Authenticode, Opera Norway AS | `/install /silent /allusers=1 /launchopera=0 /setdefaultbrowser=0`. The small web installer is not used: it is unsigned |
 
 Brave is debloated by policy under `HKLM\SOFTWARE\Policies\BraveSoftware\Brave`, written before it first starts:

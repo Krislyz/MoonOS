@@ -165,9 +165,6 @@ if (-not $SkipUpdateCheck) {
 $friendly = @{ Core = 'Home'; CoreSingleLanguage = 'Home Single Language'; Professional = 'Pro'; ProfessionalWorkstation = 'Pro for Workstations'; Education = 'Education'; Enterprise = 'Enterprise'; IoTEnterprise = 'IoT Enterprise' }
 $editionName = if ($friendly.ContainsKey($edition)) { $friendly[$edition] } else { $edition }
 $remind = @()
-if ($edition -notmatch 'EnterpriseS') {
-    $remind += "MoonOS strongly recommends Windows 11 IoT Enterprise LTSC. This PC runs Windows 11 $editionName $($cv.DisplayVersion). MoonOS can switch it to IoT Enterprise, but not to LTSC: LTSC only comes from its own install media. MoonOS does hold this PC on version $($cv.DisplayVersion), so it gets security updates but no feature upgrades for as long as Microsoft supports that version."
-}
 function Finish {
     if ($remind.Count) { Say ($remind -join "`r`n`r`n") 30 }
     exit 0

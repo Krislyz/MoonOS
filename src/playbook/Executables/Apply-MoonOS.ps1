@@ -371,7 +371,7 @@ $build = [int]$cv.CurrentBuild
 $edition = $cv.EditionID
 Write-Log "Edition: $edition   Build: $build   DisplayVersion: $($cv.DisplayVersion)"
 if ($edition -notmatch 'Enterprise') {
-    Write-Log "This set is written for Enterprise LTSC. On $edition the diagnostic data level cannot reach zero by policy; the service and task changes still apply." 'WARN'
+    Write-Log "This set is written for the Enterprise editions (IoT Enterprise, LTSC or not). On $edition the diagnostic data level cannot reach zero by policy; the service and task changes still apply." 'WARN'
 }
 if ($build -lt 26100) {
     Write-Log "Build $build is older than 26100 (LTSC 2024). Some paths may not exist. Continuing." 'WARN'

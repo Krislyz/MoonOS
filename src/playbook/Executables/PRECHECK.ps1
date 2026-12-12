@@ -16,6 +16,9 @@
 param(
     [switch]$ConvertEdition,
     [int]$MaxAgeDays = 7,
+    # Lowest Windows build MoonOS runs on: 26100.1742 is what the Windows 11 24H2 and LTSC 2024 install media
+    # ship. Anything newer is accepted.
+    [version]$MinBuild = '26100.1742',
     # For testing only: do not ask Windows Update.
     [switch]$SkipUpdateCheck,
     # For testing only: when updates are left, stop and name them instead of installing them.
@@ -51,6 +54,13 @@ function Stop-MoonOS([string]$Reason) {
 $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $edition = $cv.EditionID
 Note "Edition $edition, build $($cv.CurrentBuild).$($cv.UBR)"
+
+# ---------------------------------------------------------------------------------------------
+# 0. Windows new enough. A lower limit only, so a new Windows release needs no new MoonOS.
+# ---------------------------------------------------------------------------------------------
+if ([version]"$($cv.CurrentBuild).$($cv.UBR)" -lt $MinBuild) {
+    Stop-MoonOS "MoonOS did not run. This PC runs Windows build $($cv.CurrentBuild).$($cv.UBR), and MoonOS needs Windows 11 24H2 (build $MinBuild) or newer. Nothing was changed."
+}
 
 # ---------------------------------------------------------------------------------------------
 # 1. Fresh install only. A wrong clock on a new install gives a negative age, which passes.

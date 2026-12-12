@@ -22,12 +22,12 @@ the fixes that trouble led to. `MANIFEST.md` lists every change and where it cam
 .\build.ps1
 ```
 
-This writes `MoonOS.apbx` next to the script. It needs 7-Zip or NanaZip. Use `.\build.ps1 -Test` to drop the
-Windows build check when trying it on a build that is not listed in `playbook.conf`.
+This writes `MoonOS.apbx` next to the script. It needs 7-Zip or NanaZip. Use `.\build.ps1 -Test` for a build
+without the 7 day install age limit, for trying it again and again on a test VM.
 
 ## Install
 
-1. Clean install Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200, 26300) with a local account. Any edition works: Home, Pro, Enterprise,
+1. Clean install Windows 11 24H2 or newer (build 26100.1742 at the lowest; there is no upper limit) with a local account. Any edition works: Home, Pro, Enterprise,
    IoT Enterprise and IoT Enterprise LTSC 2024.
 2. Install your drivers and run Windows Update until nothing is pending. MoonOS checks this itself. If updates are still outstanding it installs them, restarts the PC and asks you to run it again; while a restart is pending it refuses to start. Do this within a week: MoonOS refuses
    to run on an install that is more than 7 days old, so that nothing from earlier use is carried over.

@@ -2,7 +2,7 @@
 # An .apbx is a zip encrypted with the fixed password "malte"; that is AME's convention, not a secret.
 #
 #   .\build.ps1            builds MoonOS.apbx next to this script
-#   .\build.ps1 -Test      also drops the Windows build check, for trying it on a build that is not listed
+#   .\build.ps1 -Test      also lifts the 7 day install age limit, for trying it again and again on a test VM
 
 param([switch]$Test)
 
@@ -24,8 +24,10 @@ Copy-Item $playbook $stage -Recurse
 try {
     Remove-Item (Join-Path $stage 'Executables\moonos.args') -ErrorAction SilentlyContinue
     if ($Test) {
-        $conf = Join-Path $stage 'playbook.conf'
-        (Get-Content $conf -Encoding UTF8) | Where-Object { $_ -notmatch '<string>|SupportedBuilds>' } | Set-Content $conf -Encoding UTF8
+        $yml = Join-Path $stage 'Configuration\custom.yml'
+        $text = [IO.File]::ReadAllText($yml)
+        if ($text -notmatch 'PRECHECK\.ps1') { throw 'custom.yml no longer calls PRECHECK.ps1; -Test has nothing to change.' }
+        [IO.File]::WriteAllText($yml, $text.Replace('PRECHECK.ps1', 'PRECHECK.ps1 -MaxAgeDays 99999'))
     }
     if (Test-Path $out) { Remove-Item $out -Force }
     Push-Location $stage

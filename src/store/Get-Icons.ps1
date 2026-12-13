@@ -32,7 +32,9 @@ $override = @{
     # The Store is dark: these take the white variant, or a coloured icon, instead of a black one.
     'unityhub'               = "$dash/png/unity-dark.png"
     'ollama'                 = "$dash/png/ollama-dark.png"
-    'rust'                   = "$dash/png/rust-dark.png"
+    'riotclient'             = 'https://www.riotgames.com/assets/img/meta/87021767499a895b42bbe1e6a9edaf27/apple-touch-icon-precomposed-180x180.png'
+    'sidequest'              = 'https://raw.githubusercontent.com/SideQuestVR/SideQuest/master/build/icons/256x256.png'
+    'rustup'                 = "$dash/png/rust-dark.png"
     'tailscale'              = "$dash/png/tailscale-light.png"
     'libreoffice'            = 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/LibreOffice_7.5_Main_Icon.svg/250px-LibreOffice_7.5_Main_Icon.svg.png'
     # The indexes have a wrong picture for these two.

@@ -83,7 +83,7 @@ AME Wizard allows at most 4 options on a page (3 with a note line, 2 with two), 
 MoonOS installs no programs for you. It leaves a small picker instead: **MoonOS Store** in the Start menu
 (`C:\Program Files\MoonOS\MoonOS Store.exe`). Tick programs, press Install. It also updates and removes them.
 
-- 136 programs in 16 categories, and a Recommended page with one good pick for each everyday need.
+- 142 programs in 16 categories, and a Recommended page with one good pick for each everyday need.
 - The search looks through every category, whichever page is open.
 - winget does the work: each installer comes from its maker and is checked against the hash in Microsoft's package
   list. Ungoogled Chromium comes from its GitHub release, checked by SHA-256, because winget's copy lags by weeks.

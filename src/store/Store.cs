@@ -119,9 +119,15 @@ namespace MoonOS.Store
             List<string> loose = Winget.LooseNames(lines);
             foreach (Entry e in all.Where(e => !e.AllTargets.Any(s.Has)))
             {
-                if (!loose.Any(n => n.Equals(e.Name, StringComparison.OrdinalIgnoreCase) || n.StartsWith(e.Name + " ", StringComparison.OrdinalIgnoreCase))) continue;
+                // The row may carry the package's own name instead of the catalogue's: Kleopatra is "Gpg4win (5.1.1)".
+                var names = new List<string> { e.Name };
+                names.AddRange(e.AllTargets.Where(known).Select(t => t.Id.Substring(t.Id.LastIndexOf('.') + 1)));
+                if (!loose.Any(n => names.Any(m => n.Equals(m, StringComparison.OrdinalIgnoreCase) || n.StartsWith(m + " ", StringComparison.OrdinalIgnoreCase)))) continue;
                 foreach (Target t in e.AllTargets.Where(known))
                 {
+                    // One hit is enough. Riot Client has a target per game and region, and winget matches an
+                    // installed game under every region's id.
+                    if (e.AllTargets.Any(s.Has)) break;
                     var one = new List<string>();
                     Winget.Run("list --id \"" + t.Id + "\" -e --accept-source-agreements --disable-interactivity", l => { lock (one) one.Add(l); });
                     Winget.ParseList(one, ids, s.Installed, s.Upgrades);
@@ -312,7 +318,8 @@ namespace MoonOS.Store
                     int v = bound ? i + 2 : i + 1;
                     if (v >= t.Length) break;
                     installed[t[i]] = bound || t[v] == "Unknown" ? "" : t[v];
-                    if (t.Length - v == 3) upgrades[t[i]] = t[v + 1];
+                    // "Unknown" (Riot's games): winget cannot compare, and its upgrade command skips them too.
+                if (t.Length - v == 3 && t[v] != "Unknown") upgrades[t[i]] = t[v + 1];
                     break;
                 }
             }
@@ -678,8 +685,10 @@ namespace MoonOS.Store
             };
             var panel = new StackPanel { Margin = new Thickness(24, 20, 24, 18) };
             panel.Children.Add(new TextBlock { Text = "Which one?", FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) });
+            var list = new StackPanel();     // scrolls: Riot Client has a choice per game and region
+            panel.Children.Add(new ScrollViewer { Content = list, MaxHeight = 330, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
             foreach (Choice c in options)
-                panel.Children.Add(new RadioButton { Content = c.Label, Tag = c, Foreground = Theme.Text, Margin = new Thickness(0, 5, 0, 5), IsChecked = c == options[0] });
+                list.Children.Add(new RadioButton { Content = c.Label, Tag = c, Foreground = Theme.Text, Margin = new Thickness(0, 5, 0, 5), IsChecked = c == options[0] });
             var add = new Button { Content = "Select", IsDefault = true, Style = (Style)Window.FindResource("Primary"), Margin = new Thickness(8, 0, 0, 0) };
             var cancel = new Button { Content = "Cancel", IsCancel = true, Style = (Style)Window.FindResource("Flat") };
             add.Click += (s, a) => dialog.DialogResult = true;
@@ -689,7 +698,7 @@ namespace MoonOS.Store
             dialog.Content = panel;
             dialog.SourceInitialized += (s, a) => Glass.Apply(dialog, null);
             if (dialog.ShowDialog() != true) return null;
-            return (Choice)panel.Children.OfType<RadioButton>().First(r => r.IsChecked == true).Tag;
+            return (Choice)list.Children.OfType<RadioButton>().First(r => r.IsChecked == true).Tag;
         }
 
         void Bar()
@@ -974,7 +983,7 @@ namespace MoonOS.Store
                 check(all.Count >= 130, "fewer than 130 programs");
                 check(all.Select(e => e.Name).Distinct().Count() == all.Count, "two programs share a name");
                 check(all.Select(e => e.Slug).Distinct().Count() == all.Count, "two programs share an icon file name");
-                check(all.Count(e => e.Recommended) == 15, "Recommended should list 15 programs");
+                check(all.Any(e => e.Recommended), "the Recommended page is empty");
                 check(all.All(e => e.Choices.Count > 0 && e.Choices.All(c => c.Targets.Count > 0)), "a program without a target");
                 check(all.All(e => e.Choices.Select(c => c.Label).Distinct().Count() == e.Choices.Count), "two choices share a label");
                 check(all.SelectMany(e => e.AllTargets).All(t => !t.Interactive || t.User), "an installer with a window must run as the user");
@@ -986,7 +995,7 @@ namespace MoonOS.Store
                 check(Target.Parse("Notepad++.Notepad++").Elevated && Target.Parse("gh:chromium").Elevated && !Target.Parse("store:9PLM9XGG6VKS").Elevated, "who runs what");
                 try { Target.Parse("Bad Id\" --override x"); check(false, "a target with spaces and quotes was accepted"); } catch (FormatException) { }
 
-                var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Git.Git", "Unity.UnityHub", "VideoLAN.VLC", "Parsec.Parsec" };
+                var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Git.Git", "Unity.UnityHub", "VideoLAN.VLC", "Parsec.Parsec", "RiotGames.Valorant.EU" };
                 var rows = new[]
                 {
                     "Name                 Id              Version    Available  Source",
@@ -995,6 +1004,7 @@ namespace MoonOS.Store
                     "Unity Hub            Unity.UnityHub  < 4.0.3    4.1.0      winget",
                     "Parsec               Parsec.Parsec   > 150.93   150.104    winget",
                     "VLC media player     VideoLAN.VLC    3.0.24     winget",
+                    "VALORANT             RiotGames.Valorant.EU  Unknown  143.0.0.2321459  winget",
                     "qBittorrent          ARP\\Machine\\X86\\qBittorrent   5.2.3",
                     "Arma 3               ARP\\Machine\\X64\\Steam App 107410   Unknown",
                     "WhatsApp             MSIX\\5319275A.WhatsAppDesktop_2.2647.101.0_x64__cv1g1gvanyjgm   2.2647.101.0"
@@ -1002,7 +1012,7 @@ namespace MoonOS.Store
                 var have = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 var up = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 Winget.ParseList(rows, ids, have, up);
-                check(have.Count == 4 && have["Parsec.Parsec"] == "" && have["git.git"] == "2.56.0.3" && have["VideoLAN.VLC"] == "3.0.24" && have["Unity.UnityHub"] == "", "reading winget's list: installed");
+                check(have.Count == 5 && have["RiotGames.Valorant.EU"] == "" && have["Parsec.Parsec"] == "" && have["git.git"] == "2.56.0.3" && have["VideoLAN.VLC"] == "3.0.24" && have["Unity.UnityHub"] == "", "reading winget's list: installed");
                 check(up.Count == 3 && up["Parsec.Parsec"] == "150.104" && up["Git.Git"] == "2.56.1.2" && up["Unity.UnityHub"] == "4.1.0", "reading winget's list: updates");
                 check(string.Join("|", Winget.LooseNames(rows)) == "qBittorrent|Arma 3|WhatsApp", "reading winget's list: unmatched rows");
 

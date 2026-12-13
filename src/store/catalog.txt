@@ -32,6 +32,9 @@ Opera | Browser with built-in extras | Opera.Opera
 Steam | Game store and launcher | Valve.Steam | rec
 Epic Games Launcher | Epic's game store | EpicGames.EpicGamesLauncher
 Heroic Games Launcher | Epic, GOG and Amazon games | HeroicGamesLauncher.HeroicGamesLauncher
+Rockstar Games Launcher | Rockstar's game launcher | RockstarGames.Launcher
+Riot Client | VALORANT and League of Legends | VALORANT, Europe=RiotGames.Valorant.EU~;VALORANT, North America=RiotGames.Valorant.NA~;VALORANT, Latin America=RiotGames.Valorant.LATAM~;VALORANT, Brazil=RiotGames.Valorant.BR~;VALORANT, Asia-Pacific=RiotGames.Valorant.AP~;VALORANT, Korea=RiotGames.Valorant.KR~;League of Legends, Europe West=RiotGames.LeagueOfLegends.EUW~;League of Legends, Europe Nordic and East=RiotGames.LeagueOfLegends.EUNE~;League of Legends, North America=RiotGames.LeagueOfLegends.NA~;League of Legends, Brazil=RiotGames.LeagueOfLegends.BR~;League of Legends, Latin America North=RiotGames.LeagueOfLegends.LA1~;League of Legends, Latin America South=RiotGames.LeagueOfLegends.LA2~;League of Legends, Oceania=RiotGames.LeagueOfLegends.OC1~;League of Legends, Japan=RiotGames.LeagueOfLegends.JP~;League of Legends, Korea=RiotGames.LeagueOfLegends.KR~;League of Legends, Russia=RiotGames.LeagueOfLegends.RU~;League of Legends, Turkey=RiotGames.LeagueOfLegends.TR~;League of Legends, Philippines=RiotGames.LeagueOfLegends.PH2~;League of Legends, Singapore=RiotGames.LeagueOfLegends.SG2~;League of Legends, Taiwan=RiotGames.LeagueOfLegends.TW2~;League of Legends, Thailand=RiotGames.LeagueOfLegends.TH2~;League of Legends, Vietnam=RiotGames.LeagueOfLegends.VN2~
+SideQuest | Apps and games for Quest headsets | SideQuestVR.SideQuest~
 Playnite | One library for every launcher | Playnite.Playnite~
 Prism Launcher | Minecraft launcher | PrismLauncher.PrismLauncher~
 Sunshine | Game stream host for Moonlight | LizardByte.Sunshine
@@ -40,7 +43,7 @@ Moonlight | Game stream client | MoonlightGameStreamingProject.Moonlight
 [Chat]
 Discord | Voice and text chat | Discord.Discord~^ | rec
 Discord Canary | Discord's test build | Discord.Discord.Canary~^
-Fluxer | Open chat platform | Fluxer.Fluxer~
+Fluxer | Open chat platform | Fluxer.Fluxer~ | rec
 TeamSpeak | Voice chat | TeamSpeakSystems.TeamSpeakClient
 Telegram | Messenger | Telegram.TelegramDesktop~
 Signal | Encrypted messenger | OpenWhisperSystems.Signal~
@@ -58,13 +61,14 @@ foobar2000 | Music player | PeterPawlowski.foobar2000
 iTunes | Apple music and devices | Apple.iTunes
 OBS Studio | Recording and streaming | OBSProject.OBSStudio | rec
 HandBrake | Video converter | HandBrake.HandBrake
+FFmpeg | Command-line video and audio converter | Gyan.FFmpeg~
 Shotcut | Video editor | Meltytech.Shotcut
 Audacity | Audio editor | Audacity.Audacity
 
 [Images and design]
 ImageGlass | Image viewer | DuongDieuPhap.ImageGlass~
 One Photo Viewer | Minimal image viewer | store:9PM6W4F0XW3H
-ShareX | Screenshots and screen recording | ShareX.ShareX | rec
+ShareX | Screenshots and screen recording | ShareX.ShareX
 Paint.NET | Simple image editor | dotPDN.PaintDotNet
 GIMP | Image editor | GIMP.GIMP
 Krita | Digital painting | KDE.Krita
@@ -84,22 +88,23 @@ Cura | Slicer | Ultimaker.Cura
 FreeCAD | Parametric CAD | FreeCAD.FreeCAD
 
 [Documents]
-LibreOffice | Office suite | TheDocumentFoundation.LibreOffice | rec
-SumatraPDF | Fast PDF reader | SumatraPDF.SumatraPDF | rec
+LibreOffice | Office suite | TheDocumentFoundation.LibreOffice
+SumatraPDF | Fast PDF reader | SumatraPDF.SumatraPDF
 Obsidian | Markdown notes | Obsidian.Obsidian
-Notesnook | Encrypted notes | Streetwriters.Notesnook~
+Notesnook | Encrypted notes | Streetwriters.Notesnook~ | rec
 
 [Security]
-Bitwarden | Password manager | Bitwarden.Bitwarden | rec
+Bitwarden | Password manager | Bitwarden.Bitwarden
 KeePassXC | Offline password manager | KeePassXCTeam.KeePassXC
 Proton Pass | Password manager | Proton.ProtonPass~
 1Password | Password manager | AgileBits.1Password
 VeraCrypt | Disk encryption | IDRIX.VeraCrypt
-Gpg4win | File and email encryption | GnuPG.Gpg4win
+Kleopatra | File and email encryption (Gpg4win) | GnuPG.Gpg4win
 simplewall | Firewall control | Henry++.simplewall
 
 [Files and cloud]
 qBittorrent | Torrent client | qBittorrent.qBittorrent | rec
+JDownloader 2 | Download manager | AppWork.JDownloader~
 Transmission | Torrent client | Transmission.Transmission
 LocalSend | Send files over the local network | LocalSend.LocalSend
 MEGAsync | MEGA cloud sync | Mega.MEGASync
@@ -111,8 +116,8 @@ Dropbox | Cloud storage | Dropbox.Dropbox
 Google Drive | Cloud storage | Google.GoogleDrive
 
 [Compression]
-7-Zip | Archive tool | 7zip.7zip | rec
-NanaZip | 7-Zip with a Windows 11 menu | M2Team.NanaZip~
+7-Zip | Archive tool | 7zip.7zip
+NanaZip | 7-Zip with a Windows 11 menu | M2Team.NanaZip~ | rec
 WinRAR | Archive tool, paid | RARLab.WinRAR
 
 [Network and remote]
@@ -122,13 +127,13 @@ ZeroTier | Private network | ZeroTier.ZeroTierOne
 WireGuard | VPN tunnel | WireGuard.WireGuard
 Mullvad VPN | VPN | MullvadVPN.MullvadVPN
 Proton VPN | VPN | Proton.ProtonVPN
-Parsec | Remote desktop for games | Parsec.Parsec
+Parsec | Remote desktop for games | Parsec.Parsec | rec
 Wireshark | Network analyser | WiresharkFoundation.Wireshark
 
 [Utilities]
-Everything | Instant file search | voidtools.Everything | rec
+Everything | Instant file search | voidtools.Everything
 PowerToys | Microsoft's power tools | Microsoft.PowerToys
-HWiNFO | Sensors and hardware info | REALiX.HWiNFO | rec
+HWiNFO | Sensors and hardware info | REALiX.HWiNFO
 CPU-Z | Processor info | CPUID.CPU-Z
 GPU-Z | Graphics card info | TechPowerUp.GPU-Z
 MSI Afterburner | Overclocking and overlay | Guru3D.Afterburner
@@ -138,6 +143,7 @@ Display Driver Uninstaller | Clean driver removal | Wagnardsoft.DisplayDriverUni
 CrystalDiskInfo | Drive health | CrystalDewWorld.CrystalDiskInfo
 WizTree | Disk space map | AntibodySoftware.WizTree
 TeraCopy | Faster file copy | CodeSector.TeraCopy
+IObit Unlocker | Unlocks files that are in use | IObit.IObitUnlocker
 Bulk Crap Uninstaller | Thorough uninstaller | Klocman.BulkCrapUninstaller
 Revo Uninstaller | Thorough uninstaller | RevoUninstaller.RevoUninstaller
 CCleaner | Cleaner | Piriform.CCleaner
@@ -166,7 +172,7 @@ PowerShell 7 | Current PowerShell | Microsoft.PowerShell~
 Python | Python 3.14 | Python.Python.3.14
 Node.js | JavaScript runtime | Latest LTS=OpenJS.NodeJS.LTS;Current=OpenJS.NodeJS;Node.js 24=OpenJS.NodeJS.24;Node.js 22=OpenJS.NodeJS.22;Several versions (fnm)=Schniz.fnm~
 Go | Go toolchain | GoLang.Go
-Rust | Rust toolchain installer | Rustlang.Rustup~
+Rustup | Rust toolchain installer | Rustlang.Rustup~
 R | Statistics language | RProject.R
 Docker Desktop | Containers | Docker.DockerDesktop
 WinSCP | SFTP and FTP client | WinSCP.WinSCP

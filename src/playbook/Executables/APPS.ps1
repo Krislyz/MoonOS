@@ -33,6 +33,7 @@ $ua   = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
 
 function Get-File([string]$Url, [string]$Name) {
     $path = Join-Path $tmp $Name
+    Write-Host "Downloading $Name"   # Write-Host: the function returns the path. Shown in the status window.
     & curl.exe -LSs --fail --connect-timeout 15 --retry 4 --retry-delay 2 -A $ua $Url -o $path
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $path)) { throw "Download failed: $Url" }
     return $path
@@ -50,6 +51,7 @@ function Assert-Hash([string]$File, [string]$Sha256) {
     Write-Output 'SHA-256 matches the published value.'
 }
 function Install([string]$File, [string]$Arguments, [int]$Minutes = 15) {
+    Write-Host "Running $(Split-Path $File -Leaf) (no output until it is done)"
     $p = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -WindowStyle Hidden
     if (-not $p.WaitForExit($Minutes * 60000)) { $p.Kill(); throw "Installer did not finish within $Minutes minutes." }
 }
@@ -160,6 +162,7 @@ try {
             $n = 0; $bad = @()
             foreach ($r in $redists) {
                 $n++
+                Write-Host "$($r.Name) ($n of $($redists.Count))"
                 if (-not $VerifyOnly -and $r.Id -and (Install-WithWinget $r.Id -Minutes 10)) { continue }
                 try {
                     $f = Get-File $r.Url ('{0:00}-{1}.exe' -f $n, ($r.Name -replace '[^A-Za-z0-9]+', '-'))

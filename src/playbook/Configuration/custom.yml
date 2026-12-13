@@ -13,6 +13,15 @@ actions:
   #    To stop, it writes Executables\moonos.abort; every script below exits when that file exists, so the
   #    rest of the playbook then changes nothing.
   # ---------------------------------------------------------------------------------------------
+  # First of all: the status window (STATUS.ps1). It shows the lines the scripts print while they run, because AME
+  # Wizard itself shows one status line per step and a long step then looks stuck. The last action closes it.
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STATUS.ps1 -Launch
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+
   - !writeStatus: {status: 'Checking this PC and Windows Update'}
   - !powerShell:
     command: |
@@ -178,7 +187,7 @@ actions:
   #    before anything is installed. MoonOS installs no other programs.
   # ---------------------------------------------------------------------------------------------
   # Always, first: winget. LTSC ships without it, and everything below is installed through it when it is there.
-  - !writeStatus: {status: 'Installing winget'}
+  - !writeStatus: {status: 'Installing winget (300 MB download)'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Winget
@@ -187,7 +196,7 @@ actions:
     runas: currentUserElevated
     weight: 40
   # Always, before any app: the Visual C++ runtimes, the .NET desktop runtime and the old DirectX libraries.
-  - !writeStatus: {status: 'Installing runtimes'}
+  - !writeStatus: {status: 'Installing runtimes (14 installers)'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Redists
@@ -276,3 +285,12 @@ actions:
     runas: currentUser
     weight: 15
     option: 'glass-taskbar'
+
+  # Last of all: close the status window.
+  - !writeStatus: {status: 'Finishing'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STATUS.ps1 -Done
+    exeDir: true
+    wait: true
+    runas: currentUserElevated

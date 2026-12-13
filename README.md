@@ -26,6 +26,8 @@ This writes `MoonOS.apbx` next to the script. It needs 7-Zip or NanaZip. Use `.\
 without the 7 day install age limit, for trying it again and again on a test VM.
 
 The build also compiles the MoonOS Store from `src\store` with the C# compiler that ships with Windows; no SDK is needed.
+The Store gets the playbook's version number. A release carries both `MoonOS.apbx` and `MoonOS Store.exe`; installed
+Stores update themselves from the latter, so the version in `playbook.conf` must go up with every release.
 
 ## Install
 
@@ -90,7 +92,15 @@ MoonOS installs no programs for you. It leaves a small picker instead: **MoonOS 
 - It asks for administrator rights once per batch, and only when a picked program installs for all users.
   Per-user programs (Discord, Spotify, Telegram and the like) are installed without them.
 - Installed and Updates pages show what is on the PC, from winget's own list; "Update all" does what it says.
-- Icons are built into the exe. The Store contacts nothing but winget's sources and, for Chromium, GitHub.
+- When an installer opens a window of its own and waits for an answer, the row says so. An uninstall counts as
+  done only when the program is really gone, and it takes along what the program's own uninstaller leaves
+  behind where the catalogue names it (Riot: Vanguard and the Riot Client).
+- It keeps itself current. At start it looks at the MoonOS releases on GitHub; a newer Store is downloaded,
+  checked against the SHA-256 GitHub lists, put in place and started. Under Program Files that asks for
+  administrator rights once per update. The exe is not code signed: the update is as trustworthy as this
+  repository's releases.
+- Icons are built into the exe. The Store contacts nothing but winget's sources and GitHub (ungoogled Chromium,
+  its own updates).
 - A failed install says why in plain words; the full winget output is in `%LOCALAPPDATA%\MoonOS Store\store.log`.
 
 It is one exe of about 500 KB and needs only the .NET Framework that Windows ships with. It also runs on a PC

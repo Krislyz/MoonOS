@@ -3,6 +3,7 @@
 // One exe, three ways to start it:
 //   (no arguments)            the window
 //   --worker <pipe> <jobs>    the elevated helper the window starts once per batch; it reports back over the pipe
+//   --update                  replaces this exe with the newest one from the MoonOS releases on GitHub (see SelfUpdate)
 //   --selftest <folder>       checks the catalogue and the parsers, draws the window into store.png; build.ps1 runs it
 //
 // Written in C# 5 on purpose: build.ps1 compiles it with the compiler that ships inside Windows, nothing to install.
@@ -22,6 +23,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
@@ -34,7 +36,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("MoonOS Store")]
 [assembly: AssemblyProduct("MoonOS")]
-[assembly: AssemblyVersion("1.0.0.0")]
+// AssemblyVersion comes from build.ps1: it is the playbook's version, and SelfUpdate compares it with the releases.
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace MoonOS.Store
@@ -63,12 +65,12 @@ namespace MoonOS.Store
     sealed class Target
     {
         public string Token;        // as written in the catalogue, with its suffixes; this is what the helper is handed
-        public string Kind;         // winget | store | gh | steam
+        public string Kind;         // winget | store | gh | steam | arp
         public string Id;
         public bool User, Interactive;
 
         // Per-user installers and Store packages run as the signed-in user; machine-wide installers go to the helper.
-        public bool Elevated { get { return (Kind == "winget" && !User) || Kind == "gh"; } }
+        public bool Elevated { get { return ((Kind == "winget" || Kind == "arp") && !User) || Kind == "gh"; } }
 
         public static Target Parse(string token)
         {
@@ -78,6 +80,13 @@ namespace MoonOS.Store
             {
                 if (s.EndsWith("~")) t.User = true; else t.Interactive = true;
                 s = s.Substring(0, s.Length - 1);
+            }
+            // A leftover that no package covers, named the way winget lists it: ARP\Machine\X64\Riot Vanguard.
+            if (s.StartsWith("ARP\\"))
+            {
+                if (!Regex.IsMatch(s, @"^ARP\\(Machine|User)\\X(64|86)\\[A-Za-z0-9{][A-Za-z0-9 .+_{}-]*$")) throw new FormatException("Bad target: " + token);
+                t.Kind = "arp"; t.Id = s; t.User = s.StartsWith("ARP\\User\\");
+                return t;
             }
             int colon = s.IndexOf(':');
             t.Kind = colon > 0 ? s.Substring(0, colon) : "winget";
@@ -102,6 +111,7 @@ namespace MoonOS.Store
         public Dictionary<string, string> Installed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, string> Upgrades = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public string Chromium, ChromiumLatest;
+        public HashSet<string> Arp = new HashSet<string>(StringComparer.OrdinalIgnoreCase);     // ids of the rows no package matched
 
         public bool Has(Target t) { return t.Kind == "gh" ? Chromium != null : Installed.ContainsKey(t.Id); }
 
@@ -117,22 +127,33 @@ namespace MoonOS.Store
             // In the full list winget leaves some programs unmatched (qBittorrent shows up as "ARP\...\qBittorrent"),
             // yet finds them when asked by id. So a catalogue program whose name stands on an unmatched row is asked for.
             List<string> loose = Winget.LooseNames(lines);
+            foreach (string line in lines)
+            {
+                Match m = Regex.Match(line, @"\s(ARP\\.+?)(\s{2,}|$)");
+                if (m.Success) s.Arp.Add(m.Groups[1].Value);
+            }
+            var asks = new List<string>();
             foreach (Entry e in all.Where(e => !e.AllTargets.Any(s.Has)))
             {
                 // The row may carry the package's own name instead of the catalogue's: Kleopatra is "Gpg4win (5.1.1)".
                 var names = new List<string> { e.Name };
                 names.AddRange(e.AllTargets.Where(known).Select(t => t.Id.Substring(t.Id.LastIndexOf('.') + 1)));
                 if (!loose.Any(n => names.Any(m => n.Equals(m, StringComparison.OrdinalIgnoreCase) || n.StartsWith(m + " ", StringComparison.OrdinalIgnoreCase)))) continue;
-                foreach (Target t in e.AllTargets.Where(known))
-                {
-                    // One hit is enough. Riot Client has a target per game and region, and winget matches an
-                    // installed game under every region's id.
-                    if (e.AllTargets.Any(s.Has)) break;
-                    var one = new List<string>();
-                    Winget.Run("list --id \"" + t.Id + "\" -e --accept-source-agreements --disable-interactivity", l => { lock (one) one.Add(l); });
-                    Winget.ParseList(one, ids, s.Installed, s.Upgrades);
-                }
+                // One question per publisher, not per target: Riot Client has a target per game and region, and
+                // "RiotGames." without an exact match answers for all of them at once.
+                List<Target> ts = e.AllTargets.Where(known).ToList();
+                IEnumerable<string> one = ts.Count == 1 || ts.Any(t => t.Id.IndexOf('.') < 0)
+                    ? ts.Select(t => "\"" + t.Id + "\" -e")
+                    : ts.Select(t => "\"" + t.Id.Substring(0, t.Id.IndexOf('.') + 1) + "\"").Distinct();
+                asks.AddRange(one);
             }
+            // Side by side: each question takes winget a second or more.
+            Parallel.ForEach(asks.Distinct(), ask =>
+            {
+                var rows = new List<string>();
+                Winget.Run("list --id " + ask + " --accept-source-agreements --disable-interactivity", l => { lock (rows) rows.Add(l); });
+                lock (s) Winget.ParseList(rows, ids, s.Installed, s.Upgrades);
+            });
 
             s.Chromium = MoonOS.Store.Chromium.InstalledVersion();
             if (s.Chromium != null)
@@ -161,7 +182,9 @@ namespace MoonOS.Store
         public string Slug { get { return Regex.Replace(Name.ToLowerInvariant(), "[^a-z0-9]", ""); } }
         public string Letter { get { return Name.First(char.IsLetterOrDigit).ToString().ToUpperInvariant(); } }
         public Visibility LetterVisibility { get { return Icon == null ? Visibility.Visible : Visibility.Collapsed; } }
-        public bool Installed { get { return InstalledTargets.Count > 0; } }
+        // Removed together with the program, after it: what its uninstaller leaves behind (catalog.txt, "extras=").
+        public List<Target> Extras = new List<Target>(), InstalledExtras = new List<Target>();
+        public bool Installed { get { return InstalledTargets.Count > 0 || InstalledExtras.Count > 0; } }
         public bool HasUpdate { get { return UpdateTargets.Count > 0; } }
         public IEnumerable<Target> AllTargets { get { return Choices.SelectMany(c => c.Targets).GroupBy(t => t.Token).Select(g => g.First()); } }
 
@@ -213,6 +236,7 @@ namespace MoonOS.Store
         public void Apply(Snapshot s)
         {
             InstalledTargets.Clear(); UpdateTargets.Clear(); InstalledVersion = AvailableVersion = null;
+            InstalledExtras = Extras.Where(x => s.Arp.Contains(x.Id)).ToList();
             foreach (Target t in AllTargets)
             {
                 string v;
@@ -253,7 +277,14 @@ namespace MoonOS.Store
                     {
                         string[] f = line.Split('|').Select(x => x.Trim()).ToArray();
                         if (category == null || f.Length < 3 || f[0].Length == 0) throw new FormatException("Expected: Name | What it is | Targets");
-                        var e = new Entry { Name = f[0], Blurb = f[1], Category = category, Recommended = f.Length > 3 && f[3] == "rec" };
+                        var e = new Entry { Name = f[0], Blurb = f[1], Category = category };
+                        foreach (string flag in f.Length > 3 ? f[3].Split(',').Select(x => x.Trim()) : new string[0])
+                        {
+                            if (flag == "rec") e.Recommended = true;
+                            else if (flag.StartsWith("extras=")) e.Extras.AddRange(flag.Substring(7).Split(';').Select(x => Target.Parse(x.Trim())));
+                            else throw new FormatException("Unknown flag: " + flag);
+                        }
+                        if (e.Extras.Any(x => x.Kind != "arp")) throw new FormatException("extras must be ARP\\ ids");
                         foreach (string c in f[2].Split(';'))
                         {
                             int eq = c.IndexOf('=');
@@ -349,7 +380,7 @@ namespace MoonOS.Store
         static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Chromium\Application"); } }
         static string Exe { get { return Path.Combine(Dir, "chrome.exe"); } }
 
-        static WebClient Web()
+        public static WebClient Web()
         {
             var w = new WebClient();
             w.Headers[HttpRequestHeader.UserAgent] = "MoonOS-Store";
@@ -425,32 +456,139 @@ namespace MoonOS.Store
         }
     }
 
+    // The Store keeps itself current from the MoonOS releases on GitHub: the newest release that is not a
+    // pre-release, carries "MoonOS.Store.exe" (GitHub writes the space in a file name as a dot) and has a higher
+    // version than this exe. The download is checked against the SHA-256 GitHub lists for the file, and its own
+    // version must really be higher, so a wrongly numbered release cannot make the Store update in a loop.
+    // There is no code signature: whoever can publish a release in that repository decides what runs here.
+    static class SelfUpdate
+    {
+        const string Api = "https://api.github.com/repos/Krislyz/MoonOS/releases?per_page=10";
+        const string Asset = "MoonOS.Store.exe";
+        public static readonly Version Current = Assembly.GetExecutingAssembly().GetName().Version;
+        static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
+
+        public sealed class Offer { public Version Version; public string Url, Digest; }
+
+        // GitHub lists releases newest first.
+        public static Offer Pick(string json, Version than)
+        {
+            foreach (Dictionary<string, object> r in ((object[])new JavaScriptSerializer().DeserializeObject(json)).Cast<Dictionary<string, object>>())
+            {
+                if (true.Equals(r["draft"]) || true.Equals(r["prerelease"])) continue;
+                Version v;
+                if (!Version.TryParse(Regex.Match((string)r["tag_name"], @"\d+(\.\d+){1,3}").Value, out v)) continue;
+                var a = ((object[])r["assets"]).Cast<Dictionary<string, object>>().FirstOrDefault(x => (string)x["name"] == Asset);
+                object digest;
+                if (a == null || !a.TryGetValue("digest", out digest) || !(digest is string)) continue;
+                return v > than ? new Offer { Version = v, Url = (string)a["browser_download_url"], Digest = (string)digest } : null;
+            }
+            return null;
+        }
+
+        public static Offer Check() { using (var w = Chromium.Web()) return Pick(w.DownloadString(Api), Current); }
+
+        // In the Store's own folder; under Program Files that takes administrator rights, so the window starts
+        // "--update" elevated. It takes no arguments: nothing the window says can point it at another file.
+        public static int Apply(Action<string> log)
+        {
+            Offer o = Check();
+            if (o == null) return 1;
+            string fresh = Exe + ".new";
+            try
+            {
+                log("Store update: downloading " + o.Url);
+                using (var w = Chromium.Web()) w.DownloadFile(o.Url, fresh);
+                string actual;
+                using (var file = File.OpenRead(fresh)) using (var sha = SHA256.Create()) actual = "sha256:" + BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
+                if (!string.Equals(actual, o.Digest, StringComparison.OrdinalIgnoreCase)) { log("Store update: SHA-256 mismatch, expected " + o.Digest + ", got " + actual); return 2; }
+                AssemblyName name = AssemblyName.GetAssemblyName(fresh);      // reads the header, runs nothing
+                if (name.Name != Assembly.GetExecutingAssembly().GetName().Name || name.Version <= Current) { log("Store update: the download is " + name.Name + " " + name.Version + ", not a newer Store"); return 3; }
+                Swap(Exe, fresh);
+                log("Store update: now " + name.Version);
+                return 0;
+            }
+            finally { File.Delete(fresh); }
+        }
+
+        // Windows lets a running exe be renamed but not deleted, so the old one stays as ".old" until the next update.
+        public static void Swap(string exe, string fresh)
+        {
+            string old = exe + ".old";
+            File.Delete(old);
+            File.Move(exe, old);
+            try { File.Move(fresh, exe); }
+            catch (Exception) { File.Move(old, exe); throw; }
+        }
+
+        // From the window. True when the new exe is in place.
+        public static bool Run(Action<string> log)
+        {
+            bool writable;
+            try { using (File.Create(Exe + ".try", 1, FileOptions.DeleteOnClose)) writable = true; }
+            catch (UnauthorizedAccessException) { writable = false; }
+            if (writable) return Apply(log) == 0;
+            using (var p = Process.Start(new ProcessStartInfo(Exe, "--update") { Verb = "runas", UseShellExecute = true }))
+            {
+                p.WaitForExit();
+                return p.ExitCode == 0;
+            }
+        }
+    }
+
     static class Engine
     {
         public static readonly string[] Ops = { "install", "upgrade", "uninstall" };
 
-        public static int Execute(string op, Target t, Action<string> log)
+        public const int StillThere = int.MinValue + 1;
+
+        // prompt(true) while the job has a window of its own open, prompt(false) when it is gone again.
+        public static int Execute(string op, Target t, Action<string> log, Action<bool> prompt)
         {
             log("--- " + op + " " + t.Token);
             try
             {
-                if (t.Kind == "steam")
-                {
-                    Process.Start(new ProcessStartInfo("steam://install/" + t.Id) { UseShellExecute = true });
-                    return 0;
-                }
-                if (t.Kind == "gh") return op == "uninstall" ? Chromium.Uninstall(log) : Chromium.Install(log);
-
-                string id = "--id \"" + t.Id + "\"", agree = " --accept-package-agreements --accept-source-agreements";
-                string args;
-                if (op == "uninstall") args = "uninstall " + id + " -e --silent --accept-source-agreements --disable-interactivity";
-                else if (t.Kind == "store") args = op + " " + id + " --source msstore" + agree + " --disable-interactivity";
-                else args = op + " " + id + " -e --source winget" + agree + (t.Interactive ? " --interactive" : " --silent --disable-interactivity");
-                int code = Winget.Run(args, log);
-                log("exit code " + code);
-                return code;
+                using (var watch = new Watch(prompt)) return Execute(op, t, log, watch);
             }
             catch (Exception e) { log("Error: " + e.Message); return 1; }
+        }
+
+        static int Execute(string op, Target t, Action<string> log, Watch watch)
+        {
+            if (t.Kind == "steam")
+            {
+                Process.Start(new ProcessStartInfo("steam://install/" + t.Id) { UseShellExecute = true });
+                return 0;
+            }
+            if (t.Kind == "gh") return op == "uninstall" ? Chromium.Uninstall(log) : Chromium.Install(log);
+            if (t.Kind == "arp" && op != "uninstall") return 87;       // leftovers can only be removed
+
+            string id = "--id \"" + t.Id + "\"", agree = " --accept-package-agreements --accept-source-agreements";
+            string args;
+            if (op == "uninstall") args = "uninstall " + id + " -e --silent --accept-source-agreements --disable-interactivity";
+            else if (t.Kind == "store") args = op + " " + id + " --source msstore" + agree + " --disable-interactivity";
+            else args = op + " " + id + " -e --source winget" + agree + (t.Interactive ? " --interactive" : " --silent --disable-interactivity");
+            int code = Winget.Run(args, log);
+            log("exit code " + code);
+            if (op == "uninstall" && code == 0) code = Confirm(id, watch, log);
+            return code;
+        }
+
+        // winget calls an uninstall done when the uninstaller's first process ends. Some only then open their window
+        // (Riot asks "Uninstall VALORANT?"), others need a few seconds more. So the Store looks whether the program
+        // is really gone: at once, then for as long as a window of the uninstaller is open, at least 20 seconds.
+        static int Confirm(string id, Watch watch, Action<string> log)
+        {
+            for (int waited = 0; ; waited += 3)
+            {
+                if (Winget.Run("list " + id + " -e --accept-source-agreements --disable-interactivity", null) != 0) return 0;
+                if (waited >= 20 && !watch.Look())
+                {
+                    log("Still installed: its uninstaller was cancelled or did not finish.");
+                    return StillThere;
+                }
+                Thread.Sleep(2000);
+            }
         }
 
         // Exit codes from winget's returnCodes.md.
@@ -469,6 +607,7 @@ namespace MoonOS.Store
             switch (code)
             {
                 case Winget.Missing: return "winget is missing";
+                case StillThere: return "Not removed: its uninstaller was cancelled or is still open";
                 case -1978335224: return "Download failed";
                 case -1978335215: return "Download did not match its checksum";
                 case -1978335216: return "No installer for this PC";
@@ -481,6 +620,94 @@ namespace MoonOS.Store
                 case -1978335205: case -1978335204: case -1978335202: return "Needs the Microsoft Store";
             }
             return t.Kind == "steam" ? "Steam did not open" : "Failed (0x" + code.ToString("X8") + "), see the log";
+        }
+    }
+
+    // Notices when a running job opens a window of its own: an installer that asks something although it was told
+    // to be silent. It follows the processes this process has started, and theirs, from the moment it is created.
+    sealed class Watch : IDisposable
+    {
+#pragma warning disable 0649, 0169
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct Entry32
+        {
+            public uint Size, Usage, Id; public IntPtr Heap; public uint Module, Threads, Parent; public int Priority; public uint Flags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string File;
+        }
+        struct Rect { public int Left, Top, Right, Bottom; }
+#pragma warning restore 0649, 0169
+        delegate bool EachWindow(IntPtr window, IntPtr unused);
+        [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint process);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr snapshot, ref Entry32 entry);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr snapshot, ref Entry32 entry);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr unused);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
+
+        readonly HashSet<uint> family = new HashSet<uint>();
+        readonly uint self = (uint)Process.GetCurrentProcess().Id;
+        readonly DateTime since = DateTime.Now;
+        readonly Action<bool> changed;
+        readonly Timer timer;
+        bool open, disposed;
+
+        public Watch(Action<bool> changed)
+        {
+            this.changed = changed;
+            timer = new Timer(x => { lock (family) if (!disposed) Look(); }, null, 400, 400);
+        }
+
+        // True while a process of the family shows a window.
+        public bool Look()
+        {
+            lock (family)
+            {
+                Grow();
+                bool found = false;
+                EnumWindows((w, unused) =>
+                {
+                    uint pid; Rect r;
+                    GetWindowThreadProcessId(w, out pid);
+                    if (family.Contains(pid) && IsWindowVisible(w) && GetWindowRect(w, out r) && r.Right - r.Left >= 120 && r.Bottom - r.Top >= 60) found = true;
+                    return !found;
+                }, IntPtr.Zero);
+                if (found != open && changed != null && !disposed) changed(found);
+                return open = found;
+            }
+        }
+
+        void Grow()
+        {
+            var parents = new Dictionary<uint, uint>();
+            IntPtr snapshot = CreateToolhelp32Snapshot(2, 0);       // 2 = all processes
+            if (snapshot == new IntPtr(-1)) return;
+            try
+            {
+                var e = new Entry32 { Size = (uint)Marshal.SizeOf(typeof(Entry32)) };
+                for (bool more = Process32FirstW(snapshot, ref e); more; more = Process32NextW(snapshot, ref e)) parents[e.Id] = e.Parent;
+            }
+            finally { CloseHandle(snapshot); }
+            for (bool added = true; added; )
+            {
+                added = false;
+                foreach (var p in parents)
+                    if ((p.Value == self || family.Contains(p.Value)) && !family.Contains(p.Key) && p.Key != self && Younger(p.Key)) { family.Add(p.Key); added = true; }
+            }
+        }
+
+        // Process ids are used again: an old process can name a parent id that now belongs to this family.
+        bool Younger(uint pid)
+        {
+            try { using (Process p = Process.GetProcessById((int)pid)) return p.StartTime >= since; }
+            catch (Exception) { return false; }
+        }
+
+        public void Dispose()
+        {
+            lock (family) disposed = true;
+            timer.Dispose();
         }
     }
 
@@ -497,10 +724,17 @@ namespace MoonOS.Store
         public Job(string name, string op, Target target)
         {
             Name = name; Op = op; Target = target;
-            State = "Waiting"; StateBrush = Theme.Muted;
+            State = "Queued"; StateBrush = Theme.Muted;
         }
 
         public void Start() { Set(Op == "uninstall" ? "Removing\u2026" : Op == "upgrade" ? "Updating\u2026" : "Installing\u2026", Theme.Accent); }
+
+        // The job has opened a window of its own (see Watch).
+        public void Prompt(bool on)
+        {
+            if (Done) return;
+            if (on) Set("Waiting for your answer in its window", Theme.Warn); else Start();
+        }
 
         public void Finish(int code)
         {
@@ -597,7 +831,7 @@ namespace MoonOS.Store
                 if (w > 0) tiles.Tag = Math.Floor(w / Math.Max(1, (int)(w / 236)));
             };
             Window.SourceInitialized += (s, e) => Glass.Apply(Window, root);
-            Window.Loaded += async (s, e) => await Refresh();
+            Window.Loaded += async (s, e) => { await Refresh(); await UpdateSelf(); };
             Window.Closing += (s, e) =>
             {
                 if (busy && MessageBox.Show(Window, "Programs are still being installed. The one in progress will finish, the rest are skipped.\n\nClose anyway?",
@@ -726,6 +960,34 @@ namespace MoonOS.Store
             Apply();
         }
 
+        // A newer Store on GitHub replaces this one and starts in its place, unless the user is already busy here.
+        async Task UpdateSelf()
+        {
+            try
+            {
+                SelfUpdate.Offer offer = await Task.Run(() => SelfUpdate.Check());
+                if (offer == null || busy || finished || all.Any(e => e.Selected)) return;
+                idle = "Updating the Store to version " + offer.Version.ToString(3) + "\u2026";
+                Bar();
+                bool done = await Task.Run(() => SelfUpdate.Run(Program.Log));
+                idle = "";
+                if (done && !busy && !finished && !all.Any(e => e.Selected))
+                {
+                    Process.Start(Assembly.GetExecutingAssembly().Location);
+                    Application.Current.Shutdown();
+                    return;
+                }
+                if (done) notice = "The Store was updated. The new version shows at its next start.";
+                Bar();
+            }
+            catch (Exception e)       // offline, GitHub's rate limit, administrator rights declined: stay on this version
+            {
+                Program.Log("Store update skipped: " + e.Message);
+                idle = "";
+                Bar();
+            }
+        }
+
         void Apply()
         {
             loaded = true;
@@ -750,14 +1012,16 @@ namespace MoonOS.Store
             var jobs = new List<Job>();
             foreach (Entry e in sel)
             {
-                IEnumerable<Target> targets = uninstall ? Enumerable.Reverse(e.InstalledTargets)
+                IEnumerable<Target> targets = uninstall ? Enumerable.Reverse(e.InstalledTargets).Concat(e.InstalledExtras)
                     : e.Chosen != null ? e.Chosen.Targets.Where(t => !snapshot.Has(t)) : e.UpdateTargets;
                 string op = uninstall ? "uninstall" : e.Chosen != null ? "install" : "upgrade";
                 bool first = true;
                 foreach (Target t in targets.ToList())
                 {
-                    jobs.Add(new Job(first ? e.Name : e.Name + " \u00B7 " + t.Id, op, t));
-                    first = false;
+                    // A leftover is named by what it is: "Riot Client \u00B7 Riot Vanguard".
+                    string part = t.Kind == "arp" ? t.Id.Substring(t.Id.LastIndexOf('\\') + 1) : first ? null : t.Id;
+                    jobs.Add(new Job(part == null ? e.Name : e.Name + " \u00B7 " + part, op, t));
+                    if (t.Kind != "arp") first = false;
                 }
             }
             if (jobs.Count == 0) return;
@@ -802,13 +1066,14 @@ namespace MoonOS.Store
             {
                 j.Start();
                 Job job = j;
-                j.Finish(await Task.Run(() => Engine.Execute(job.Op, job.Target, Program.Log)));
+                Action<bool> prompt = on => Application.Current.Dispatcher.BeginInvoke(new Action(() => job.Prompt(on)));
+                j.Finish(await Task.Run(() => Engine.Execute(job.Op, job.Target, Program.Log, prompt)));
             }
         }
 
         // One UAC prompt for the whole batch: a second copy of this exe is started elevated, runs the machine-wide
         // installs in order and reports over a named pipe: "S 2" job 2 started, "E 2 0" it ended with exit code 0,
-        // "L text" a line for the log.
+        // "W 2 1" it opened a window of its own ("W 2 0": closed again), "L text" a line for the log.
         static async Task RunElevated(List<Job> jobs)
         {
             string name = "MoonOSStore-" + Guid.NewGuid().ToString("N");
@@ -818,7 +1083,7 @@ namespace MoonOS.Store
                 try
                 {
                     helper = Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,
-                        "--worker " + name + " " + string.Join(" ", jobs.Select(j => j.Op + "|" + j.Target.Token))) { Verb = "runas", UseShellExecute = true });
+                        "--worker " + name + " " + string.Join(" ", jobs.Select(j => "\"" + j.Op + "|" + j.Target.Token + "\""))) { Verb = "runas", UseShellExecute = true });
                 }
                 catch (Win32Exception)
                 {
@@ -840,6 +1105,7 @@ namespace MoonOS.Store
                         int i, code;
                         if (line.StartsWith("L ")) Program.Log(line.Substring(2));
                         else if (p.Length == 2 && p[0] == "S" && int.TryParse(p[1], out i) && i >= 0 && i < jobs.Count) jobs[i].Start();
+                        else if (p.Length == 3 && p[0] == "W" && int.TryParse(p[1], out i) && i >= 0 && i < jobs.Count) jobs[i].Prompt(p[2] == "1");
                         else if (p.Length == 3 && p[0] == "E" && int.TryParse(p[1], out i) && int.TryParse(p[2], out code) && i >= 0 && i < jobs.Count) jobs[i].Finish(code);
                     }
                 }
@@ -925,6 +1191,11 @@ namespace MoonOS.Store
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)12288;    // 12288 = TLS 1.3
             if (args.Length >= 2 && args[0] == "--worker") return Worker(args);
             if (args.Length == 2 && args[0] == "--selftest") return SelfTest(args[1]);
+            if (args.Length == 1 && args[0] == "--update")
+            {
+                try { return SelfUpdate.Apply(Log); }
+                catch (Exception e) { Log("Store update failed: " + e.Message); return 1; }
+            }
 
             var app = new Application();
             app.DispatcherUnhandledException += (s, e) =>
@@ -941,7 +1212,7 @@ namespace MoonOS.Store
         // written in catalog.txt, whatever its command line says.
         static int Worker(string[] args)
         {
-            var allowed = new HashSet<string>(Catalog.Load().SelectMany(e => e.AllTargets).Select(t => t.Token));
+            var allowed = new HashSet<string>(Catalog.Load().SelectMany(e => e.AllTargets.Concat(e.Extras)).Select(t => t.Token));
             try
             {
                 using (var pipe = new NamedPipeClientStream(".", args[1], PipeDirection.Out))
@@ -951,8 +1222,11 @@ namespace MoonOS.Store
                     bool listening = true;      // false once the window is gone: finish the running install, skip the rest
                     Action<string> send = s =>
                     {
-                        if (!listening) return;
-                        try { writer.WriteLine(s); } catch (Exception) { listening = false; }
+                        lock (writer)       // winget's output and the window watch report from their own threads
+                        {
+                            if (!listening) return;
+                            try { writer.WriteLine(s); } catch (Exception) { listening = false; }
+                        }
                     };
                     for (int i = 2; i < args.Length && listening; i++)
                     {
@@ -960,7 +1234,10 @@ namespace MoonOS.Store
                         int code = 87;          // ERROR_INVALID_PARAMETER
                         send("S " + (i - 2));
                         if (p.Length == 2 && Engine.Ops.Contains(p[0]) && allowed.Contains(p[1]))
-                            code = Engine.Execute(p[0], Target.Parse(p[1]), l => send("L " + l));
+                        {
+                            int job = i - 2;
+                            code = Engine.Execute(p[0], Target.Parse(p[1]), l => send("L " + l), on => send("W " + job + (on ? " 1" : " 0")));
+                        }
                         send("E " + (i - 2) + " " + code);
                     }
                 }
@@ -1021,6 +1298,32 @@ namespace MoonOS.Store
                 Engine.Describe("install", d, -1978335189, out ok); check(ok, "'no update found' is not a failure");
                 Engine.Describe("install", d, 1603, out ok); check(!ok, "an unknown exit code is a failure");
                 check(Chromium.IsNewer("159.0.8154.58", "158.0.8127.108") && !Chromium.IsNewer("158.0.1.1", "158.0.1.1") && !Chromium.IsNewer(null, "1.0"), "Chromium version comparison");
+
+                Func<string, bool, bool, string> release = (tag, pre, asset) => "{\"tag_name\":\"" + tag + "\",\"draft\":false,\"prerelease\":" + (pre ? "true" : "false") + ",\"assets\":["
+                    + (asset ? "{\"name\":\"MoonOS.Store.exe\",\"browser_download_url\":\"https://example.invalid/" + tag + "\",\"digest\":\"sha256:AB\"}" : "{\"name\":\"MoonOS.apbx\"}") + "]}";
+                string feed = "[" + release("v0.3.0", true, true) + "," + release("v0.2.1", false, false) + "," + release("v0.2.0", false, true) + "," + release("v0.1.0", false, true) + "]";
+                SelfUpdate.Offer offer = SelfUpdate.Pick(feed, new Version(0, 1, 9, 0));
+                check(offer != null && offer.Version == new Version(0, 2, 0) && offer.Url.EndsWith("v0.2.0") && offer.Digest == "sha256:AB", "Store update: newest full release with the exe");
+                check(SelfUpdate.Pick(feed, new Version(0, 2, 0, 0)) == null && SelfUpdate.Pick("[]", new Version(0, 1)) == null, "Store update: nothing newer");
+                Target left = Target.Parse("ARP\\Machine\\X64\\Riot Vanguard"), mine = Target.Parse("ARP\\User\\X64\\Riot Game Riot_Client.");
+                check(left.Kind == "arp" && left.Elevated && !mine.Elevated && mine.Id.EndsWith("Riot_Client."), "leftover targets");
+                try { Target.Parse("ARP\\Machine\\X64\\a\" --override x"); check(false, "a leftover id with a quote must be refused"); } catch (FormatException) { }
+                Entry riot = all.First(e => e.Name == "Riot Client");
+                var gone = new Snapshot(); gone.Arp.Add("ARP\\Machine\\X64\\Riot Vanguard");
+                riot.Apply(gone);
+                check(riot.Installed && riot.InstalledExtras.Count == 1 && riot.InstalledTargets.Count == 0, "a program of which only a leftover remains can still be removed");
+                riot.Apply(new Snapshot());
+
+                var waiting = new Job("x", "install", d);
+                waiting.Start(); waiting.Prompt(true);
+                check(waiting.State.StartsWith("Waiting for your answer"), "a job with its own window open says so");
+                waiting.Prompt(false); check(waiting.State.StartsWith("Installing"), "and goes back when the window closes");
+                waiting.Finish(0); waiting.Prompt(true); check(waiting.State == "Installed", "a finished job keeps its result");
+
+                string exe = Path.Combine(folder, "swap.exe");
+                File.WriteAllText(exe, "old"); File.WriteAllText(exe + ".new", "new"); File.WriteAllText(exe + ".old", "older");
+                SelfUpdate.Swap(exe, exe + ".new");
+                check(File.ReadAllText(exe) == "new" && File.ReadAllText(exe + ".old") == "old" && !File.Exists(exe + ".new"), "Store update: swapping the exe");
 
                 new Ui().Render(Path.Combine(folder, "store.png"));
             }

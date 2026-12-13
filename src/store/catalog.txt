@@ -13,7 +13,11 @@
 #   ~   install as the signed-in user, not elevated: per-user installers, MSIX and portable packages
 #       (winget's manifests say which; Spotify even refuses to run elevated)
 #   ^   run the installer with its own window (Discord's silent mode is broken)
-# Flags: rec = shown on the Recommended page.
+# Flags, separated by ",":
+#   rec          shown on the Recommended page
+#   extras=A;B   what the program's own uninstaller leaves behind, removed together with it, in this order. Each is
+#                the id winget's list prints for it, such as ARP\Machine\X64\Riot Vanguard (Machine: needs
+#                administrator rights). A program of which only these remain still counts as installed.
 # The icon is icons\<name in lowercase, letters and digits only>.png; without one the tile shows a letter.
 
 [Browsers]
@@ -33,7 +37,7 @@ Steam | Game store and launcher | Valve.Steam | rec
 Epic Games Launcher | Epic's game store | EpicGames.EpicGamesLauncher
 Heroic Games Launcher | Epic, GOG and Amazon games | HeroicGamesLauncher.HeroicGamesLauncher
 Rockstar Games Launcher | Rockstar's game launcher | RockstarGames.Launcher
-Riot Client | VALORANT and League of Legends | VALORANT, Europe=RiotGames.Valorant.EU~;VALORANT, North America=RiotGames.Valorant.NA~;VALORANT, Latin America=RiotGames.Valorant.LATAM~;VALORANT, Brazil=RiotGames.Valorant.BR~;VALORANT, Asia-Pacific=RiotGames.Valorant.AP~;VALORANT, Korea=RiotGames.Valorant.KR~;League of Legends, Europe West=RiotGames.LeagueOfLegends.EUW~;League of Legends, Europe Nordic and East=RiotGames.LeagueOfLegends.EUNE~;League of Legends, North America=RiotGames.LeagueOfLegends.NA~;League of Legends, Brazil=RiotGames.LeagueOfLegends.BR~;League of Legends, Latin America North=RiotGames.LeagueOfLegends.LA1~;League of Legends, Latin America South=RiotGames.LeagueOfLegends.LA2~;League of Legends, Oceania=RiotGames.LeagueOfLegends.OC1~;League of Legends, Japan=RiotGames.LeagueOfLegends.JP~;League of Legends, Korea=RiotGames.LeagueOfLegends.KR~;League of Legends, Russia=RiotGames.LeagueOfLegends.RU~;League of Legends, Turkey=RiotGames.LeagueOfLegends.TR~;League of Legends, Philippines=RiotGames.LeagueOfLegends.PH2~;League of Legends, Singapore=RiotGames.LeagueOfLegends.SG2~;League of Legends, Taiwan=RiotGames.LeagueOfLegends.TW2~;League of Legends, Thailand=RiotGames.LeagueOfLegends.TH2~;League of Legends, Vietnam=RiotGames.LeagueOfLegends.VN2~
+Riot Client | VALORANT and League of Legends, with Vanguard | VALORANT, Europe=RiotGames.Valorant.EU~;VALORANT, North America=RiotGames.Valorant.NA~;VALORANT, Latin America=RiotGames.Valorant.LATAM~;VALORANT, Brazil=RiotGames.Valorant.BR~;VALORANT, Asia-Pacific=RiotGames.Valorant.AP~;VALORANT, Korea=RiotGames.Valorant.KR~;League of Legends, Europe West=RiotGames.LeagueOfLegends.EUW~;League of Legends, Europe Nordic and East=RiotGames.LeagueOfLegends.EUNE~;League of Legends, North America=RiotGames.LeagueOfLegends.NA~;League of Legends, Brazil=RiotGames.LeagueOfLegends.BR~;League of Legends, Latin America North=RiotGames.LeagueOfLegends.LA1~;League of Legends, Latin America South=RiotGames.LeagueOfLegends.LA2~;League of Legends, Oceania=RiotGames.LeagueOfLegends.OC1~;League of Legends, Japan=RiotGames.LeagueOfLegends.JP~;League of Legends, Korea=RiotGames.LeagueOfLegends.KR~;League of Legends, Russia=RiotGames.LeagueOfLegends.RU~;League of Legends, Turkey=RiotGames.LeagueOfLegends.TR~;League of Legends, Philippines=RiotGames.LeagueOfLegends.PH2~;League of Legends, Singapore=RiotGames.LeagueOfLegends.SG2~;League of Legends, Taiwan=RiotGames.LeagueOfLegends.TW2~;League of Legends, Thailand=RiotGames.LeagueOfLegends.TH2~;League of Legends, Vietnam=RiotGames.LeagueOfLegends.VN2~ | extras=ARP\Machine\X64\Riot Vanguard;ARP\User\X64\Riot Game Riot_Client.
 SideQuest | Apps and games for Quest headsets | SideQuestVR.SideQuest~
 Playnite | One library for every launcher | Playnite.Playnite~
 Prism Launcher | Minecraft launcher | PrismLauncher.PrismLauncher~

@@ -9,7 +9,7 @@ actions:
   # ---------------------------------------------------------------------------------------------
   # ---------------------------------------------------------------------------------------------
   # 0. Precheck. Stops MoonOS on an install older than a week, installs Windows updates that are still
-  #    outstanding (then restarts and stops), and switches the edition to IoT Enterprise when asked to.
+  #    outstanding (then restarts and stops), and switches the edition to IoT Enterprise (always; there is no option).
   #    To stop, it writes Executables\moonos.abort; every script below exits when that file exists, so the
   #    rest of the playbook then changes nothing.
   # ---------------------------------------------------------------------------------------------
@@ -21,14 +21,6 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 30
-    option: 'edition-convert'
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PRECHECK.ps1
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    option: 'edition-keep'
 
   - !writeStatus: {status: 'Reading your choices'}
   - !powerShell:
@@ -180,11 +172,10 @@ actions:
     runas: currentUserElevated
 
   # ---------------------------------------------------------------------------------------------
-  # 7. Runtimes, then the browser and the apps ticked on the app pages. Each one is downloaded from its maker and checked
+  # 7. Runtimes, then the browser and the glass taskbar. Each one is downloaded from its maker and checked
   #    before it runs. A failed install is logged and skipped; it does not stop the playbook.
   #    Last on purpose: every setting is in place, the firewall filters are installed and Explorer is back
-  #    before any app starts. Discord and Spotify start themselves after their install and fetch the rest of
-  #    the app, so nothing may cut the network or the shell from under them while they do.
+  #    before anything is installed. MoonOS installs no other programs.
   # ---------------------------------------------------------------------------------------------
   # Always, before any app: the Visual C++ runtimes, the .NET desktop runtime and the old DirectX libraries.
   - !writeStatus: {status: 'Installing runtimes'}
@@ -253,124 +244,6 @@ actions:
     runas: currentUserElevated
     weight: 120
     option: 'browser-more&browser-opera'
-  - !writeStatus: {status: 'Installing Steam', option: 'app-steam'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Steam
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-steam'
-  - !writeStatus: {status: 'Installing Epic Games', option: 'app-epic'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App EpicGames
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-epic'
-  - !writeStatus: {status: 'Installing Discord', option: 'app-discord'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Discord
-    exeDir: true
-    wait: true
-    runas: currentUser
-    weight: 40
-    option: 'app-discord'
-  - !writeStatus: {status: 'Installing Discord Canary', option: 'app-discord-canary'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App DiscordCanary
-    exeDir: true
-    wait: true
-    runas: currentUser
-    weight: 40
-    option: 'app-discord-canary'
-  # Spotify (like Discord above) installs into the user profile, and its installer refuses to run elevated.
-  - !writeStatus: {status: 'Installing Spotify', option: 'app-spotify'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Spotify
-    exeDir: true
-    wait: true
-    runas: currentUser
-    weight: 40
-    option: 'app-spotify'
-  - !writeStatus: {status: 'Installing Notepad++', option: 'app-notepadpp'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App NotepadPlusPlus
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-notepadpp'
-  - !writeStatus: {status: 'Installing qBittorrent', option: 'app-qbittorrent'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App qBittorrent
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-qbittorrent'
-  - !writeStatus: {status: 'Installing VLC', option: 'app-vlc'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App VLC
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-vlc'
-  - !writeStatus: {status: 'Installing NanaZip', option: 'app-nanazip'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App NanaZip
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-nanazip'
-  - !writeStatus: {status: 'Installing WinRAR', option: 'app-winrar'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App WinRAR
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-winrar'
-  - !writeStatus: {status: 'Installing Tailscale', option: 'app-tailscale'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Tailscale
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-tailscale'
-  - !writeStatus: {status: 'Installing Claude', option: 'app-claude'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Claude
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-claude'
-  - !writeStatus: {status: 'Installing ChatGPT', option: 'app-chatgpt'}
-  - !powerShell:
-    command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App ChatGPT
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    weight: 40
-    option: 'app-chatgpt'
 
   # The glass taskbar. It needs the Visual C++ runtime, which the runtimes step above installed; the program
   # itself goes into the user profile, so it runs without elevation.

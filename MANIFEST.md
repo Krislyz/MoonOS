@@ -16,8 +16,8 @@ Sections 2 to 11 are applied by `Apply-MoonOS.ps1`. A few of its registry writes
 | MoonOS stops, changing nothing, when Windows was installed more than 7 days ago (`InstallDate`). It writes `moonos.abort`, which makes every later script exit | MoonOS |
 | MoonOS stops, changing nothing, while a Windows Update restart is pending. It then asks Windows Update online what is still to be installed and installs it (limit: two hours). When the updates need a restart, MoonOS restarts the PC after about two minutes and has to be run again; when the install fails, MoonOS stops and names the updates. Not counted: Defender definitions, feature upgrades, optional updates, drivers. If Windows Update cannot be asked within four minutes, MoonOS goes on | MoonOS. AME Wizard's own `NoPendingUpdates` requirement is not used: it never looks online, and it stopped a PC on which Windows Update had nothing to install |
 | A restore point named "Before MoonOS" is created before the first change. System Protection is switched on for the system drive for it, and the 24-hour limit on restore points is lifted for that one call. If it cannot be created, MoonOS goes on and says so in its closing reminder | MoonOS |
-| Optional: Pro and its relatives switched to IoT Enterprise by installing Microsoft's generic IoT Enterprise key (takes effect at once; needs the `IoTEnterprise` licence files, present on build 26100) | MoonOS |
-| Optional: Home switched to Pro first, through the DISM set-edition call with Microsoft's generic Pro key, followed by a restart; the IoT Enterprise step happens on the next run | MoonOS; call worked out by massgrave.dev's edition changer |
+| Always (there is no option): Pro and its relatives switched to IoT Enterprise by installing Microsoft's generic IoT Enterprise key (takes effect at once; needs the `IoTEnterprise` licence files, present on build 26100) | MoonOS |
+| Always: Home switched to Pro first, through the DISM set-edition call with Microsoft's generic Pro key, followed by a restart; the IoT Enterprise step happens on the next run | MoonOS; call worked out by massgrave.dev's edition changer |
 | IoT Enterprise, IoT Enterprise LTSC and Enterprise LTSC are left alone. Windows is not activated by any of this | MoonOS |
 
 ## Section 2: Telemetry and diagnostic data
@@ -278,23 +278,8 @@ Brave is debloated by policy under `HKLM\SOFTWARE\Policies\BraveSoftware\Brave`,
 Rewards, Wallet, VPN, News, Talk and Tor windows disabled; Leo AI chat, local AI, Playlist and Email Aliases off;
 P3A analytics, the usage ping and Web Discovery off. Policy names are taken from Brave's own policy definitions.
 
-## Apps (each optional, all off by default)
+## Programs
 
-Run after the apply step by `APPS.ps1`. A failed install is logged and skipped.
+MoonOS installs no programs besides the chosen browser, the runtimes, simplewall and TranslucentTB. The app pages (Steam, Discord and the rest) were removed.
 
-winget installs each app when it is available. The table is the fallback, used when winget is missing or fails. Discord, Discord Canary and Spotify install into the user profile and are run without elevation; they are left running if their installer starts them. simplewall is fetched from its GitHub releases, newest first and pre-releases included (it offers those to every user as a normal update anyway), checked against the SHA-256 GitHub lists; the bundled 3.8.7 installer is the fallback.
-
-| App | Source | Checked by | Install |
-|---|---|---|---|
-| Steam | `cdn.cloudflare.steamstatic.com` | Authenticode, Valve Corp. | `/S` |
-| Epic Games Launcher | Epic's launcher download service (MSI) | Authenticode, Epic Games Inc. | `msiexec /qn /norestart` |
-| Discord, Discord Canary | `discord.com` download API, stable or canary channel | Authenticode, Discord Inc. | none: the normal installer, not the silent one, and not winget (which installs silently too). A silent install left Discord failing at every start with "Attempt to install host that is currently running". A small Discord window shows during the install; per-user; Discord is left running |
-| Spotify | `download.scdn.co`, full x64 installer | Authenticode, Spotify AB | `/silent`; run without elevation because its installer refuses an administrator context |
-| Notepad++ | GitHub release, latest x64 installer | SHA-256 from the release and Authenticode, Notepad++ | `/S` |
-| qBittorrent | SourceForge, the project's download host | SHA-256 published on qbittorrent.org. The installer is not signed, and its PGP signature cannot be checked with what Windows ships | `/S` |
-| VLC | `get.videolan.org`, latest win64 | Authenticode, VideoLAN | `/L=1033 /S` |
-| NanaZip | GitHub release: Store bundle and offline licence | SHA-256 from the release and the bundle's Store signature | provisioned for all users |
-| WinRAR | `rarlab.com`, newest stable English x64 | Authenticode, win.rar GmbH | `/S`. Stock trial: no licence key, nothing patched or suppressed |
-| Tailscale | `pkgs.tailscale.com/stable` (MSI) | Authenticode, Tailscale Inc. | `msiexec /qn /norestart TS_NOLAUNCH=true` |
-| Claude | `claude.ai` desktop MSIX | Authenticode, Anthropic, PBC | provisioned for all users |
-| ChatGPT | Microsoft Store listing `9PLM9XGG6VKS`, through winget | the Store | fails with a clear message when winget is missing |
+simplewall is fetched from its GitHub releases, newest first and pre-releases included (it offers those to every user as a normal update anyway), checked against the SHA-256 GitHub lists; the bundled 3.8.7 installer is the fallback.

@@ -1,11 +1,10 @@
-# Downloads and silently installs one app picked in the wizard. Runs as the signed-in user, elevated.
-# Spotify, Discord and Discord Canary are the exception: they install into the user profile, so the playbook starts
-# those NON-elevated, and their branches touch nothing outside the profile.
+# Installs the runtimes (Redists; as the signed-in user, elevated) or the glass taskbar (TranslucentTB; NON-elevated,
+# it lives in the user profile). MoonOS installs no other programs.
 #
-# winget installs the app when it is available: current version, installer checked against the hash in Microsoft's
-# package list. Without winget, or when it fails, the direct download below is used instead.
+# winget installs each runtime when it is available: current version, installer checked against the hash in
+# Microsoft's package list. Without winget, or when it fails, the direct download below is used instead.
 #
-# Every directly downloaded installer comes from the vendor's own source over HTTPS and is checked before it runs: Authenticode
+# Every directly downloaded file comes from the vendor's own source over HTTPS and is checked before it runs: Authenticode
 # publisher where the vendor signs, otherwise the SHA-256 the project publishes with the release.
 #
 # A failed install is tried again, three attempts in all. A failure after that changes nothing else: the reason
@@ -15,7 +14,7 @@
 #   -Attempt      set by this script when it starts itself again; not for the command line.
 
 param(
-    [Parameter(Mandatory)][ValidateSet('Steam', 'EpicGames', 'Discord', 'DiscordCanary', 'NotepadPlusPlus', 'qBittorrent', 'Tailscale', 'Claude', 'ChatGPT', 'VLC', 'Spotify', 'NanaZip', 'WinRAR', 'TranslucentTB', 'Redists')][string]$App,
+    [Parameter(Mandatory)][ValidateSet('TranslucentTB', 'Redists')][string]$App,
     [switch]$VerifyOnly,
     [int]$Attempt = 1
 )
@@ -58,150 +57,11 @@ function Assert-Installed([string[]]$Candidates) {
     if (-not $found) { throw "$App did not install (looked for $($Candidates -join ', '))." }
     Write-Output "Installed: $found"
 }
-# Same check for packaged (MSIX) apps, which are provisioned for every user instead of landing in a fixed folder.
-function Assert-Provisioned([string]$Name) {
-    $pkg = Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -like $Name } | Select-Object -First 1
-    if (-not $pkg) { throw "$App did not install (no provisioned package named $Name)." }
-    Write-Output "Installed: $($pkg.PackageName)"
-}
 $github = @{ 'User-Agent' = 'MoonOS' }
 
 try {
-    # ChatGPT is not in this list: it only exists in the Microsoft Store, and its branch below handles that.
-    # Discord and Discord Canary are not in it either: winget installs them silently, see their branch below.
-    $wingetIds = @{
-        Steam = 'Valve.Steam'; EpicGames = 'EpicGames.EpicGamesLauncher'
-        NotepadPlusPlus = 'Notepad++.Notepad++'; qBittorrent = 'qBittorrent.qBittorrent'; Tailscale = 'Tailscale.Tailscale'; Claude = 'Anthropic.Claude'
-        VLC = 'VideoLAN.VLC'; Spotify = 'Spotify.Spotify'; NanaZip = 'M2Team.NanaZip'; WinRAR = 'RARLab.WinRAR'
-    }
-    $viaWinget = -not $VerifyOnly -and $wingetIds.ContainsKey($App) -and (Install-WithWinget $wingetIds[$App])
-    if ($viaWinget) { Write-Output "$App installed with winget." } else { Write-Output "Downloading $App..." }
-    # The direct route. Skipped entirely when winget has already done the job.
-    switch ($(if ($viaWinget) { 'done' } else { $App })) {
-        'Steam' {
-            $f = Get-File 'https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe' 'SteamSetup.exe'
-            Assert-Publisher $f 'CN=Valve Corp\.'
-            if (-not $VerifyOnly) { Install $f '/S'; Assert-Installed "${env:ProgramFiles(x86)}\Steam\steam.exe" }
-        }
-        'EpicGames' {
-            $f = Get-File 'https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncherInstaller.msi' 'EpicGamesLauncherInstaller.msi'
-            Assert-Publisher $f 'CN="?Epic Games,? Inc\.'
-            if (-not $VerifyOnly) {
-                # With /qn the MSI skips its own "launch when finished" step.
-                Install 'msiexec.exe' "/i `"$f`" /qn /norestart"
-                $exe = 'Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe'
-                Assert-Installed "$env:ProgramFiles\$exe", "${env:ProgramFiles(x86)}\$exe"
-            }
-        }
-        { $_ -in 'Discord', 'DiscordCanary' } {
-            # Per-user (Squirrel) install under %LOCALAPPDATA%\Discord or \DiscordCanary.
-            # The installer runs WITHOUT its silent switch (-s), and winget is not used because it passes -s too.
-            # After a silent install Discord stopped at every start with "A fatal Javascript error occured:
-            # (InconsistentInstallerState) Attempt to install host that is currently running" (seen on the test
-            # VM; the Chocolatey Discord package and Akati OS report the same from the silent installer).
-            # The normal installer shows a small Discord window and opens Discord when it is done. Discord is
-            # left running: its first start downloads the rest of the app.
-            $channel = if ($App -eq 'Discord') { 'stable' } else { 'canary' }
-            $f = Get-File "https://discord.com/api/downloads/distributions/app/installers/latest?channel=$channel&platform=win&arch=x64" "${App}Setup.exe"
-            Assert-Publisher $f 'CN=Discord Inc\.'
-            if (-not $VerifyOnly) {
-                # Not killed on a timeout: an installer that stays open next to the running app is not a failure.
-                [void](Start-Process -FilePath $f -PassThru).WaitForExit(600000)
-                Assert-Installed "$env:LOCALAPPDATA\$App\Update.exe"
-            }
-        }
-        'NotepadPlusPlus' {
-            $rel = Invoke-RestMethod 'https://api.github.com/repos/notepad-plus-plus/notepad-plus-plus/releases/latest' -Headers $github
-            $asset = $rel.assets | Where-Object { $_.name -like 'npp.*.Installer.x64.exe' } | Select-Object -First 1
-            if (-not $asset) { throw 'No x64 installer in the latest Notepad++ release.' }
-            $f = Get-File $asset.browser_download_url $asset.name
-            Assert-Hash $f ($asset.digest -replace '^sha256:', '')
-            Assert-Publisher $f 'CN="NOTEPAD\+\+"'
-            if (-not $VerifyOnly) { Install $f '/S'; Assert-Installed "$env:ProgramFiles\Notepad++\notepad++.exe" }
-        }
-        'qBittorrent' {
-            # The installer is not Authenticode-signed, and its PGP signature cannot be checked with what a clean
-            # Windows ships. The strongest check the project offers is used instead: the file comes from SourceForge
-            # (the project's official download host), and its SHA-256 must match the one qbittorrent.org publishes
-            # on a separate server. The normal build is taken, not the lt12/lt20 (older libtorrent) one.
-            $page = (& curl.exe -LSs --fail -A $ua 'https://www.qbittorrent.org/download') -join "`n"
-            $link = [regex]::Match($page, 'qbittorrent-win32/qbittorrent-([\d.]+)/qbittorrent_\1_x64_setup\.exe/download')
-            if (-not $link.Success) { throw 'Could not read the latest qBittorrent version.' }
-            $ver = $link.Groups[1].Value
-            $sum = [regex]::Match($page.Substring($link.Index), "<td>$([regex]::Escape($ver))</td>\s*<td[^>]*>\s*<code>([0-9a-fA-F]{64})</code>").Groups[1].Value
-            $name = "qbittorrent_${ver}_x64_setup.exe"
-            $ua = 'MoonOS'   # SourceForge hands a browser an HTML countdown page instead of the file
-            $f = Get-File "https://downloads.sourceforge.net/project/qbittorrent/qbittorrent-win32/qbittorrent-$ver/$name" $name
-            Assert-Hash $f $sum
-            if (-not $VerifyOnly) { Install $f '/S'; Assert-Installed "$env:ProgramFiles\qBittorrent\qbittorrent.exe" }
-        }
-        'Tailscale' {
-            $root = 'https://pkgs.tailscale.com/stable/'
-            $name = (Invoke-RestMethod "${root}?mode=json").MSIs.amd64
-            if (-not $name) { throw 'Could not read the latest Tailscale version.' }
-            $f = Get-File "$root$name" $name
-            Assert-Publisher $f 'CN=Tailscale Inc\.'
-            # TS_NOLAUNCH: any non-empty value keeps the installer from starting the Tailscale GUI.
-            if (-not $VerifyOnly) { Install 'msiexec.exe' "/i `"$f`" /qn /norestart TS_NOLAUNCH=true"; Assert-Installed "$env:ProgramFiles\Tailscale\tailscale-ipn.exe" }
-        }
-        'Claude' {
-            # Anthropic's documented route for a silent install is the MSIX, provisioned for all users. It appears
-            # in the Start menu at the next sign-in. Cowork also needs the Virtual Machine Platform feature, which
-            # is deliberately left alone here.
-            $f = Get-File 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect' 'Claude.msix'
-            Assert-Publisher $f 'CN="Anthropic, PBC"'
-            if (-not $VerifyOnly) {
-                Add-AppxProvisionedPackage -Online -PackagePath $f -SkipLicense -Regions 'all' | Out-Null
-                Assert-Provisioned 'Claude'
-            }
-        }
-        'ChatGPT' {
-            # Microsoft Store only, so there is no file to download and check here: the Store delivers and verifies
-            # the package itself. 9PLM9XGG6VKS is OpenAI's current "ChatGPT" listing (package OpenAI.Codex); the
-            # older app, 9NT1R1C2HH7J, is now listed as "ChatGPT Classic".
-            $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
-            if (-not $winget) { throw 'ChatGPT is only published in the Microsoft Store, and this PC has no winget to install it from there.' }
-            if ($VerifyOnly) { Write-Output 'winget is present; ChatGPT would be installed from the Microsoft Store. Nothing installed.' }
-            else {
-                Install $winget.Source 'install --id 9PLM9XGG6VKS --source msstore --accept-package-agreements --accept-source-agreements --silent --disable-interactivity'
-                $pkg = Get-AppxPackage -Name 'OpenAI.*' | Select-Object -First 1
-                if (-not $pkg) { throw 'ChatGPT did not install from the Microsoft Store.' }
-                Write-Output "Installed: $($pkg.PackageFullName)"
-            }
-        }
-        'VLC' {
-            # get.videolan.org sends the download to one of VideoLAN's mirrors, so the signature is what counts.
-            $ua = 'MoonOS'   # a browser gets an HTML "your download will start" page instead of the file
-            $root = 'https://get.videolan.org/vlc/last/win64/'
-            $name = [regex]::Match((& curl.exe -LSs --fail -A $ua $root) -join "`n", 'href="(vlc-[\d.]+-win64\.exe)"').Groups[1].Value
-            if (-not $name) { throw 'Could not read the latest VLC version.' }
-            $f = Get-File "$root$name" $name
-            Assert-Publisher $f 'CN=VideoLAN,'
-            if (-not $VerifyOnly) { Install $f '/L=1033 /S'; Assert-Installed "$env:ProgramFiles\VideoLAN\VLC\vlc.exe" }
-        }
-        'Spotify' {
-            # Runs NON-elevated (Spotify's installer refuses an administrator context). This is the full offline x64
-            # installer, not the small SpotifySetup.exe stub; everything lands under %APPDATA%\Spotify.
-            $f = Get-File 'https://download.scdn.co/SpotifyFullSetupX64.exe' 'SpotifyFullSetupX64.exe'
-            Assert-Publisher $f 'CN=Spotify AB,'
-            if (-not $VerifyOnly) { Install $f '/silent'; Assert-Installed "$env:APPDATA\Spotify\Spotify.exe" }
-        }
-        'NanaZip' {
-            # Same approach as AtlasOS: the Store bundle plus its offline licence, provisioned for all users.
-            $rel = Invoke-RestMethod 'https://api.github.com/repos/M2Team/NanaZip/releases/latest' -Headers $github
-            $bundle = $rel.assets | Where-Object { $_.name -like 'NanaZip_*.msixbundle' } | Select-Object -First 1
-            $licence = $rel.assets | Where-Object { $_.name -like 'NanaZip_*.xml' } | Select-Object -First 1
-            if (-not $bundle -or -not $licence) { throw 'No bundle and licence in the latest NanaZip release.' }
-            $f = Get-File $bundle.browser_download_url $bundle.name
-            Assert-Hash $f ($bundle.digest -replace '^sha256:', '')
-            Assert-Publisher $f 'CN=E310A153-74A9-4D81-800B-857A8D58408A'   # M2-Team's Microsoft Store publisher ID
-            $lic = Get-File $licence.browser_download_url $licence.name
-            Assert-Hash $lic ($licence.digest -replace '^sha256:', '')
-            if (-not $VerifyOnly) {
-                Add-AppxProvisionedPackage -Online -PackagePath $f -LicensePath $lic | Out-Null
-                Assert-Provisioned '*NanaZip*'
-            }
-        }
+    Write-Output "Downloading $App..."
+    switch ($App) {
         'Redists' {
             # The runtimes games and apps expect to find, so nothing has to stop and install one later:
             # every Visual C++ runtime from 2005 on (both bitnesses), the .NET 10 desktop runtime, and the old
@@ -283,16 +143,6 @@ try {
                 Assert-Installed $exe.FullName
                 Write-Output 'TranslucentTB starts at the next sign-in.'
             }
-        }        'WinRAR' {
-            # Stock trial install: no licence key, no patching, nothing suppressed. Betas (730b2) and language
-            # builds (723d) do not match the pattern, so this is always the newest stable English build.
-            $root = 'https://www.rarlab.com'
-            $ver = [regex]::Matches((& curl.exe -LSs --fail -A $ua "$root/download.htm") -join "`n", 'href="/rar/winrar-x64-(\d+)\.exe"') |
-                ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Descending | Select-Object -First 1
-            if (-not $ver) { throw 'Could not read the latest WinRAR version.' }
-            $f = Get-File "$root/rar/winrar-x64-$ver.exe" "winrar-x64-$ver.exe"
-            Assert-Publisher $f 'CN=win\.rar GmbH,'
-            if (-not $VerifyOnly) { Install $f '/S'; Assert-Installed "$env:ProgramFiles\WinRAR\WinRAR.exe" }
         }
     }
     if ($VerifyOnly -and $f) { Write-Output "$App installer downloaded and verified ($([math]::Round((Get-Item $f).Length / 1MB)) MB). Nothing installed." }

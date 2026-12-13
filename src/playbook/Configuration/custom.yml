@@ -16,7 +16,8 @@ actions:
   # A long script runs in the background and reports the stage it is in; the playbook shows one status line per stage
   # and waits for it with STAGE.ps1 (the reason and the details are in that file). -Until N returns when the script
   # has reached stage N or a later one, so a stage the script skips just passes by.
-  - !writeStatus: {status: 'Checking the Windows version and the age of this install'}
+  # A status is at most 24 characters: AME Wizard cuts the line after about 26 ("Asking Windows Update what...").
+  - !writeStatus: {status: 'Checking this PC'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Start 'PRECHECK.ps1 -ConvertEdition'
@@ -30,7 +31,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 2
-  - !writeStatus: {status: 'Asking Windows Update what is still missing (a minute or two)'}
+  - !writeStatus: {status: 'Checking Windows Update'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 3
@@ -38,7 +39,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 5
-  - !writeStatus: {status: 'Installing missing Windows updates (up to half an hour; skipped when nothing is missing)'}
+  - !writeStatus: {status: 'Installing updates'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 4
@@ -46,7 +47,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 13
-  - !writeStatus: {status: 'Creating a restore point (about a minute)'}
+  - !writeStatus: {status: 'Creating restore point'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 5
@@ -54,7 +55,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 5
-  - !writeStatus: {status: 'Switching Windows to IoT Enterprise'}
+  - !writeStatus: {status: 'Switching edition'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck
@@ -150,7 +151,7 @@ actions:
   # ---------------------------------------------------------------------------------------------
   # 2. Apply
   # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Backing up the current settings'}
+  - !writeStatus: {status: 'Backing up settings'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Start RUN.ps1
@@ -164,7 +165,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 10
-  - !writeStatus: {status: 'Turning off telemetry and diagnostic data'}
+  - !writeStatus: {status: 'Turning off telemetry'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 3
@@ -172,7 +173,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 20
-  - !writeStatus: {status: 'Applying the privacy settings'}
+  - !writeStatus: {status: 'Privacy settings'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 4
@@ -180,7 +181,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 20
-  - !writeStatus: {status: 'Closing the background connections to Microsoft'}
+  - !writeStatus: {status: 'Closing connections'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 5
@@ -188,7 +189,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 15
-  - !writeStatus: {status: 'Setting Defender to work locally only'}
+  - !writeStatus: {status: 'Defender: local only'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 6
@@ -196,7 +197,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 10
-  - !writeStatus: {status: 'Applying the performance and network settings'}
+  - !writeStatus: {status: 'Performance settings'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 9
@@ -204,7 +205,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 20
-  - !writeStatus: {status: 'Applying the power, desktop and theme settings'}
+  - !writeStatus: {status: 'Power and desktop'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 12
@@ -212,7 +213,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 25
-  - !writeStatus: {status: 'Removing the preinstalled apps'}
+  - !writeStatus: {status: 'Removing built-in apps'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 13
@@ -220,7 +221,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 25
-  - !writeStatus: {status: 'Applying the optional settings'}
+  - !writeStatus: {status: 'Optional settings'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 14
@@ -228,7 +229,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 5
-  - !writeStatus: {status: 'Removing Microsoft Edge (skipped if you kept it)'}
+  - !writeStatus: {status: 'Removing Edge'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 15
@@ -236,7 +237,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 20
-  - !writeStatus: {status: 'Installing fonts for other languages (skipped if unticked)'}
+  - !writeStatus: {status: 'Installing fonts'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 16
@@ -244,7 +245,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 20
-  - !writeStatus: {status: 'Installing the Microsoft Store (skipped if unticked)'}
+  - !writeStatus: {status: 'Adding Microsoft Store'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run -Until 17
@@ -252,7 +253,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 5
-  - !writeStatus: {status: 'Saving the list of changes, so they can be reverted'}
+  - !writeStatus: {status: 'Saving the undo list'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name run
@@ -265,7 +266,7 @@ actions:
   # cannot: registry writes Apply-MoonOS.ps1 was refused, the Game Bar presence writer, and the switches that
   # stop Windows Update reinstalling Outlook, Dev Home and Teams. It is a file because AME Wizard strips every
   # double quote from an inline command. Keep inline commands in this file free of double quotes.
-  - !writeStatus: {status: 'Applying the settings that only Windows itself may change'}
+  - !writeStatus: {status: 'Protected settings'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\TI.ps1
@@ -275,7 +276,7 @@ actions:
   # ---------------------------------------------------------------------------------------------
   # 3. Firewall
   # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Setting up the firewall', option: 'install-simplewall'}
+  - !writeStatus: {status: 'Setting up firewall', option: 'install-simplewall'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\FIREWALL.ps1
@@ -307,7 +308,7 @@ actions:
   # 6. Defender real-time protection back on. AME Wizard had the user switch it off; the settings are done,
   #    and everything below is a download or an installer.
   # ---------------------------------------------------------------------------------------------
-  - !writeStatus: {status: 'Turning Defender back on'}
+  - !writeStatus: {status: 'Turning Defender on'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\DEFENDER.ps1
@@ -322,7 +323,7 @@ actions:
   #    before anything is installed. MoonOS installs no other programs.
   # ---------------------------------------------------------------------------------------------
   # Always, first: winget. LTSC ships without it, and everything below is installed through it when it is there.
-  - !writeStatus: {status: 'Checking whether winget is already installed'}
+  - !writeStatus: {status: 'Checking for winget'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name winget -Start 'APPS.ps1 -App Winget'
@@ -336,7 +337,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 2
-  - !writeStatus: {status: 'Downloading winget from Microsoft (a large download)'}
+  - !writeStatus: {status: 'Downloading winget'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name winget -Until 3
@@ -353,7 +354,7 @@ actions:
     runas: currentUserElevated
     weight: 10
   # Always, before any app: the Visual C++ runtimes, the .NET desktop runtime and the old DirectX libraries.
-  - !writeStatus: {status: 'Installing the Visual C++ 2015-2022 runtimes'}
+  - !writeStatus: {status: 'Visual C++ 2015-2022'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name redists -Start 'APPS.ps1 -App Redists'
@@ -367,7 +368,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 12
-  - !writeStatus: {status: 'Installing the Visual C++ 2012 and 2013 runtimes'}
+  - !writeStatus: {status: 'Visual C++ 2012, 2013'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name redists -Until 7
@@ -375,7 +376,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 14
-  - !writeStatus: {status: 'Installing the Visual C++ 2005, 2008 and 2010 runtimes'}
+  - !writeStatus: {status: 'Visual C++ 2005-2010'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name redists -Until 13
@@ -383,7 +384,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 18
-  - !writeStatus: {status: 'Installing the .NET 10 desktop runtime'}
+  - !writeStatus: {status: 'Installing .NET 10'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name redists -Until 14
@@ -391,7 +392,7 @@ actions:
     wait: true
     runas: currentUserElevated
     weight: 8
-  - !writeStatus: {status: 'Installing the DirectX 9 to 11 libraries'}
+  - !writeStatus: {status: 'Installing DirectX'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name redists
@@ -403,7 +404,7 @@ actions:
   # three attempts, then ungoogled Chromium with DuckDuckGo instead, then a logon task that keeps trying.
   # powershell.exe is started explicitly with -ExecutionPolicy Bypass because a clean Windows install
   # has the Restricted policy, which refuses every .ps1 file.
-  - !writeStatus: {status: 'Downloading and installing LibreWolf', option: 'browser-more&browser-librewolf'}
+  - !writeStatus: {status: 'Installing LibreWolf', option: 'browser-more&browser-librewolf'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser LibreWolf
@@ -412,7 +413,7 @@ actions:
     runas: currentUserElevated
     weight: 120
     option: 'browser-more&browser-librewolf'
-  - !writeStatus: {status: 'Downloading and installing Waterfox', option: 'browser-waterfox'}
+  - !writeStatus: {status: 'Installing Waterfox', option: 'browser-waterfox'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Waterfox
@@ -421,7 +422,7 @@ actions:
     runas: currentUserElevated
     weight: 120
     option: 'browser-waterfox'
-  - !writeStatus: {status: 'Downloading and installing Firefox', option: 'browser-firefox'}
+  - !writeStatus: {status: 'Installing Firefox', option: 'browser-firefox'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Firefox
@@ -430,7 +431,7 @@ actions:
     runas: currentUserElevated
     weight: 120
     option: 'browser-firefox'
-  - !writeStatus: {status: 'Downloading and installing Brave', option: 'browser-brave'}
+  - !writeStatus: {status: 'Installing Brave', option: 'browser-brave'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Brave
@@ -439,7 +440,7 @@ actions:
     runas: currentUserElevated
     weight: 120
     option: 'browser-brave'
-  - !writeStatus: {status: 'Downloading and installing Chromium', option: 'browser-more&browser-chromium'}
+  - !writeStatus: {status: 'Installing Chromium', option: 'browser-more&browser-chromium'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Chromium
@@ -448,7 +449,7 @@ actions:
     runas: currentUserElevated
     weight: 120
     option: 'browser-more&browser-chromium'
-  - !writeStatus: {status: 'Downloading and installing Opera', option: 'browser-more&browser-opera'}
+  - !writeStatus: {status: 'Installing Opera', option: 'browser-more&browser-opera'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BROWSER.ps1 -Browser Opera
@@ -459,7 +460,7 @@ actions:
     option: 'browser-more&browser-opera'
 
   # The image viewer, made the default for the common image types (see ASSOC.ps1).
-  - !writeStatus: {status: 'Installing ImageGlass and making it the default image viewer', option: 'install-imageglass'}
+  - !writeStatus: {status: 'Installing ImageGlass', option: 'install-imageglass'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App ImageGlass
@@ -470,7 +471,7 @@ actions:
     option: 'install-imageglass'
 
   # The MoonOS Store: the program picker (src/store). Copied from the playbook, nothing is downloaded.
-  - !writeStatus: {status: 'Adding the MoonOS Store'}
+  - !writeStatus: {status: 'Adding MoonOS Store'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Store
@@ -481,7 +482,7 @@ actions:
 
   # The glass taskbar. It needs the Visual C++ runtime, which the runtimes step above installed; the program
   # itself goes into the user profile, so it runs without elevation.
-  - !writeStatus: {status: 'Setting up the glass taskbar', option: 'glass-taskbar'}
+  - !writeStatus: {status: 'Glass taskbar', option: 'glass-taskbar'}
   - !powerShell:
     command: |
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App TranslucentTB

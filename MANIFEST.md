@@ -271,7 +271,7 @@ winget installs the browser when it is available (current version, installer che
 | Waterfox | `cdn.waterfox.com`, version from the GitHub release tag | Authenticode, BrowserWorks Ltd | `/S` |
 | Firefox | `download.mozilla.org`, latest, en-US | Authenticode, Mozilla Corporation | `/S` |
 | Brave | `laptop-updates.brave.com` | Authenticode, Brave Software, Inc. | `/silent /install` |
-| Ungoogled Chromium | GitHub release, latest x64 installer | SHA-256 from the release | `--system-level --do-not-launch-chrome`; it has no updater. DuckDuckGo is preset as its search engine through an `initial_preferences` file next to `chrome.exe` (ungoogled Chromium's own default is "No Search"); the user can change it |
+| Ungoogled Chromium | GitHub release, latest x64 installer | SHA-256 from the release | `--system-level --do-not-launch-chrome`; it has no updater. Never through winget: its package lags weeks behind the project's releases. DuckDuckGo is preset as its search engine through an `initial_preferences` file next to `chrome.exe` (ungoogled Chromium's own default is "No Search"); the user can change it |
 | Opera | `get.geo.opera.com` release archive, latest x64 full installer | published SHA-256 and Authenticode, Opera Norway AS | `/install /silent /allusers=1 /launchopera=0 /setdefaultbrowser=0`. The small web installer is not used: it is unsigned |
 
 Brave is debloated by policy under `HKLM\SOFTWARE\Policies\BraveSoftware\Brave`, written before it first starts:

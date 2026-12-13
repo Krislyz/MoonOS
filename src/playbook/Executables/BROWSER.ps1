@@ -112,19 +112,21 @@ function Add-LibreWolfUpdater {
 try {
     # winget first: current version, installer checked against the hash in Microsoft's package list. The direct
     # download below is the fallback for when winget is missing (LTSC without the Store) or fails.
+    # Chromium is not in this list: winget's eloston.ungoogled-chromium package lags behind the project's releases
+    # (2026-12-13: winget had 157.0.8103.78 from 15 November, GitHub had 159.0.8154.58), and an old browser is an
+    # unpatched one. It always comes from the project's GitHub release, below.
     $wingetIds = @{
         LibreWolf = 'LibreWolf.LibreWolf'; Waterfox = 'Waterfox.Waterfox'; Firefox = 'Mozilla.Firefox'
-        Brave = 'Brave.Brave'; Chromium = 'eloston.ungoogled-chromium'; Opera = 'Opera.Opera'
+        Brave = 'Brave.Brave'; Opera = 'Opera.Opera'
     }
     $viaWinget = $false
     if (-not $VerifyOnly) {
         if ($Browser -eq 'Brave') { Set-BravePolicy }
-        $viaWinget = Install-WithWinget $wingetIds[$Browser]
+        if ($wingetIds.ContainsKey($Browser)) { $viaWinget = Install-WithWinget $wingetIds[$Browser] }
     }
     if ($viaWinget) {
         Write-Output "$Browser installed with winget."
         if ($Browser -eq 'LibreWolf') { Add-LibreWolfUpdater }
-        if ($Browser -eq 'Chromium') { Set-ChromiumSearch }
     } else { Write-Output "Downloading $Browser..." }
     # The direct route. Skipped entirely when winget has already done the job.
     switch ($(if ($viaWinget) { 'done' } else { $Browser })) {

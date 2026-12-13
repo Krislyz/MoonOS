@@ -11,7 +11,7 @@ Registry, service and task changes are exported to `C:\Windows\MoonOS\backups` f
 put them back. Removed apps are not restored by it; they come back from the Microsoft Store.
 
 Everything MoonOS keeps on the PC lives in `C:\Windows\MoonOS`: its scripts, backups, logs, the connectivity
-listener and the wallpaper.
+listener and the wallpaper. The one exception is the MoonOS Store, in `C:\Program Files\MoonOS`.
 
 The settings come from the AtlasOS 0.5.0 playbook, minus the parts that caused trouble on a real machine and plus
 the fixes that trouble led to. `MANIFEST.md` lists every change and where it came from.
@@ -24,6 +24,8 @@ the fixes that trouble led to. `MANIFEST.md` lists every change and where it cam
 
 This writes `MoonOS.apbx` next to the script. It needs 7-Zip or NanaZip. Use `.\build.ps1 -Test` for a build
 without the 7 day install age limit, for trying it again and again on a test VM.
+
+The build also compiles the MoonOS Store from `src\store` with the C# compiler that ships with Windows; no SDK is needed.
 
 ## Install
 
@@ -73,6 +75,30 @@ AME Wizard allows at most 4 options on a page (3 with a note line, 2 with two), 
 | winget | No question; always installed | | LTSC ships without it. Taken from the winget-cli GitHub release (bundle, dependencies, licence), SHA-256 and Microsoft signature checked. Skipped when winget already works. |
 | Runtimes | No question; always installed | | Every Visual C++ runtime from 2005 to 2022 (32 and 64 bit), the .NET 10 desktop runtime and the DirectX June 2010 libraries, so games and apps do not stop to install them. Through winget where it exists, otherwise straight from Microsoft, signature checked. |
 | Connectivity | Windows check, or private check | Windows | The private check answers the Windows connectivity probe locally, so nothing goes to Microsoft. Public Wi-Fi login pages then no longer open by themselves. |
+
+## MoonOS Store
+
+![MoonOS Store](branding/moonos-store.png)
+
+MoonOS installs no programs for you. It leaves a small picker instead: **MoonOS Store** in the Start menu
+(`C:\Program Files\MoonOS\MoonOS Store.exe`). Tick programs, press Install. It also updates and removes them.
+
+- 136 programs in 16 categories, and a Recommended page with one good pick for each everyday need.
+- The search looks through every category, whichever page is open.
+- winget does the work: each installer comes from its maker and is checked against the hash in Microsoft's package
+  list. Ungoogled Chromium comes from its GitHub release, checked by SHA-256, because winget's copy lags by weeks.
+- It asks for administrator rights once per batch, and only when a picked program installs for all users.
+  Per-user programs (Discord, Spotify, Telegram and the like) are installed without them.
+- Installed and Updates pages show what is on the PC, from winget's own list; "Update all" does what it says.
+- Icons are built into the exe. The Store contacts nothing but winget's sources and, for Chromium, GitHub.
+- A failed install says why in plain words; the full winget output is in `%LOCALAPPDATA%\MoonOS Store\store.log`.
+
+It is one exe of about 500 KB and needs only the .NET Framework that Windows ships with. It also runs on a PC
+without MoonOS, as long as winget is there.
+
+To add a program, add a line to `src\store\catalog.txt` (the format is described at its top), run
+`src\store\Get-Icons.ps1` to fetch its icon, and build. `src\store\build.ps1` builds the Store alone and runs its
+self-test.
 
 ## What gets removed
 
@@ -125,8 +151,8 @@ C:\Windows\MoonOS\scripts\Revert-MoonOS.ps1
 Run it from an elevated PowerShell and reboot. It does not undo: simplewall (use its own uninstaller), the wallpaper
 (pick another in Settings), the Game Bar presence writer registration, removed apps and OneDrive (reinstall them
 from the Microsoft Store or their makers), Edge and WebView2 (`-ReinstallEdge` brings Edge back), the edition
-switch (enter your own product key in Settings to go back), and the block on Outlook, Dev Home and Teams being
-reinstalled by Windows Update. Fonts stay unless you pass `-RemoveFonts`.
+switch (enter your own product key in Settings to go back), the MoonOS Store (delete `C:\Program Files\MoonOS`
+and its Start menu shortcut), and the block on Outlook, Dev Home and Teams being reinstalled by Windows Update. Fonts stay unless you pass `-RemoveFonts`.
 
 ## Layout
 
@@ -137,13 +163,15 @@ src/playbook/Configuration/custom.yml what runs, in order
 src/playbook/Executables/             PRECHECK.ps1 checks the install age and switches the edition;
                                       Apply-MoonOS.ps1 does the work; RUN.ps1 passes it the chosen options;
                                       BROWSER.ps1 installs the chosen browser (winget first, checked direct download as fallback);
-                                      APPS.ps1 installs winget, the runtimes, ImageGlass and the glass taskbar; WINGET.ps1 is their shared helper;
+                                      APPS.ps1 installs winget, the runtimes, ImageGlass, the MoonOS Store and the glass taskbar; WINGET.ps1 is their shared helper;
                                       ASSOC.ps1 makes a program the default for file types;
                                       STAGE.ps1 lets the status line follow a long script stage by stage;
                                       RemoveMSEdge\ holds the Edge and WebView2 removal scripts;
                                       WALLPAPER.ps1 sets moonos-wallpaper.png as the desktop background;
                                       FIREWALL.ps1 installs simplewall and writes the preset;
                                       DEFENDER.ps1 turns real-time protection back on before the programs are installed
+src/store/                            the MoonOS Store: Store.cs (logic), Main.xaml (window), catalog.txt (programs),
+                                      icons\ (built in), Get-Icons.ps1 (fetches missing icons), build.ps1
 ```
 
 ## Credits and licence

@@ -1,2 +1,4 @@
 # Build output of build.ps1
 *.apbx
+# Built from src/store by build.ps1
+src/playbook/Executables/MoonOS Store.exe

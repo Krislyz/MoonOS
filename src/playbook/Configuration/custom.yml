@@ -469,6 +469,16 @@ actions:
     weight: 30
     option: 'install-imageglass'
 
+  # The MoonOS Store: the program picker (src/store). Copied from the playbook, nothing is downloaded.
+  - !writeStatus: {status: 'Adding the MoonOS Store'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Store
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 5
+
   # The glass taskbar. It needs the Visual C++ runtime, which the runtimes step above installed; the program
   # itself goes into the user profile, so it runs without elevation.
   - !writeStatus: {status: 'Setting up the glass taskbar', option: 'glass-taskbar'}

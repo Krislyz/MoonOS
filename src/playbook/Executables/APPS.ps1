@@ -1,6 +1,6 @@
-# Installs one of: winget itself (Winget), the runtimes (Redists), the image viewer (ImageGlass) - all three as the
-# signed-in user, elevated - or the glass taskbar (TranslucentTB; NON-elevated, it lives in the user profile).
-# MoonOS installs no other programs.
+# Installs one of: winget itself (Winget), the runtimes (Redists), the image viewer (ImageGlass), the MoonOS Store
+# (Store; the exe ships in this folder, nothing is downloaded) - all four as the signed-in user, elevated - or the
+# glass taskbar (TranslucentTB; NON-elevated, it lives in the user profile). MoonOS installs no other programs.
 #
 # winget installs each runtime when it is available: current version, installer checked against the hash in
 # Microsoft's package list. Without winget, or when it fails, the direct download below is used instead.
@@ -15,7 +15,7 @@
 #   -Attempt      set by this script when it starts itself again; not for the command line.
 
 param(
-    [Parameter(Mandatory)][ValidateSet('Winget', 'Redists', 'ImageGlass', 'TranslucentTB')][string]$App,
+    [Parameter(Mandatory)][ValidateSet('Winget', 'Redists', 'ImageGlass', 'Store', 'TranslucentTB')][string]$App,
     [switch]$VerifyOnly,
     [int]$Attempt = 1
 )
@@ -189,6 +189,24 @@ try {
             }
             if ($bad) { throw "$($bad.Count) of $($redists.Count) runtimes failed: $($bad -join ', ')" }
             if ($VerifyOnly) { Write-Output "All $($redists.Count) runtime installers downloaded and verified. Nothing installed."; $f = $null }
+        }
+        'Store' {
+            # The MoonOS Store (src\store in the repository): one exe, built with the playbook. It goes under
+            # Program Files, where only administrators can change it - it asks for administrator rights itself
+            # when it installs a program - with a Start menu shortcut for every account.
+            $src = Join-Path $here 'MoonOS Store.exe'
+            if (-not (Test-Path -LiteralPath $src)) { throw 'MoonOS Store.exe is not in the playbook.' }
+            if ($VerifyOnly) { Write-Output 'MoonOS Store.exe is in the playbook. Nothing installed.' }
+            else {
+                $dir = Join-Path $env:ProgramFiles 'MoonOS'
+                New-Item -ItemType Directory -Force -Path $dir | Out-Null
+                Get-Process -Name 'MoonOS Store' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                Copy-Item -LiteralPath $src -Destination $dir -Force
+                $exe = Join-Path $dir 'MoonOS Store.exe'
+                $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\MoonOS Store.lnk'))
+                $lnk.TargetPath = $exe; $lnk.WorkingDirectory = $dir; $lnk.Description = 'Install, update and remove programs'; $lnk.Save()
+                Assert-Installed $exe
+            }
         }
         'TranslucentTB' {
             # The glass taskbar. Windows has no setting for it, so this small open-source tray program does it.

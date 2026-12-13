@@ -280,7 +280,7 @@ P3A analytics, the usage ping and Web Discovery off. Policy names are taken from
 
 ## Programs
 
-MoonOS installs no programs besides winget, the chosen browser, the runtimes, simplewall, ImageGlass and TranslucentTB. The app pages (Steam, Discord and the rest) were removed.
+MoonOS installs no programs besides winget, the chosen browser, the runtimes, simplewall, ImageGlass, TranslucentTB and the MoonOS Store. The app pages (Steam, Discord and the rest) were removed; the MoonOS Store (`C:\Program Files\MoonOS\MoonOS Store.exe`, copied from the playbook, Start menu shortcut for every account) offers those programs afterwards, through winget.
 
 winget is installed first, always, unless it already works: the App Installer bundle, its x64 dependency packages and the licence file from the latest `microsoft/winget-cli` GitHub release, each checked against the SHA-256 GitHub lists, the packages also against Microsoft's signature. It is added for the signed-in user and provisioned for every account.
 

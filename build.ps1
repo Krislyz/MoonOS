@@ -15,7 +15,10 @@ $7z = (Get-Command 7z, 7zz -ErrorAction SilentlyContinue | Select-Object -First 
 if (-not $7z) { $7z = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
 if (-not (Test-Path $7z)) { throw '7-Zip or NanaZip is required.' }
 
-foreach ($need in 'playbook.conf', 'playbook.png', 'Configuration\custom.yml', 'Executables\Apply-MoonOS.ps1', 'Executables\simplewall-3.8.7-setup.exe', 'Executables\moonos-wallpaper.png', 'Executables\BROWSER.ps1', 'Executables\APPS.ps1', 'Executables\WINGET.ps1','Executables\PRECHECK.ps1','Executables\RemoveMSEdge\Edge.bat', 'Executables\RemoveMSEdge\Both.bat', 'Executables\RemoveMSEdge\setup.x64.exe', 'Executables\RemoveMSEdge\System.Data.SQLite.x64.dll') {
+# The MoonOS Store is compiled from src\store into the playbook's Executables folder (in-box C# compiler, no SDK).
+& (Join-Path $root 'src\store\build.ps1')
+
+foreach ($need in 'playbook.conf', 'playbook.png', 'Configuration\custom.yml', 'Executables\Apply-MoonOS.ps1', 'Executables\simplewall-3.8.7-setup.exe', 'Executables\moonos-wallpaper.png', 'Executables\BROWSER.ps1', 'Executables\APPS.ps1', 'Executables\MoonOS Store.exe', 'Executables\WINGET.ps1','Executables\PRECHECK.ps1','Executables\RemoveMSEdge\Edge.bat', 'Executables\RemoveMSEdge\Both.bat', 'Executables\RemoveMSEdge\setup.x64.exe', 'Executables\RemoveMSEdge\System.Data.SQLite.x64.dll') {
     if (-not (Test-Path (Join-Path $playbook $need))) { throw "Missing $need" }
 }
 

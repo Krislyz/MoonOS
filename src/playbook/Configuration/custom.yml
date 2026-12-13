@@ -177,6 +177,15 @@ actions:
   #    Last on purpose: every setting is in place, the firewall filters are installed and Explorer is back
   #    before anything is installed. MoonOS installs no other programs.
   # ---------------------------------------------------------------------------------------------
+  # Always, first: winget. LTSC ships without it, and everything below is installed through it when it is there.
+  - !writeStatus: {status: 'Installing winget'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App Winget
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 40
   # Always, before any app: the Visual C++ runtimes, the .NET desktop runtime and the old DirectX libraries.
   - !writeStatus: {status: 'Installing runtimes'}
   - !powerShell:
@@ -244,6 +253,17 @@ actions:
     runas: currentUserElevated
     weight: 120
     option: 'browser-more&browser-opera'
+
+  # The image viewer, made the default for the common image types (see ASSOC.ps1).
+  - !writeStatus: {status: 'Installing ImageGlass', option: 'install-imageglass'}
+  - !powerShell:
+    command: |
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\APPS.ps1 -App ImageGlass
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    weight: 30
+    option: 'install-imageglass'
 
   # The glass taskbar. It needs the Visual C++ runtime, which the runtimes step above installed; the program
   # itself goes into the user profile, so it runs without elevation.

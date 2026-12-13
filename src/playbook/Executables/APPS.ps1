@@ -1,5 +1,6 @@
-# Installs the runtimes (Redists; as the signed-in user, elevated) or the glass taskbar (TranslucentTB; NON-elevated,
-# it lives in the user profile). MoonOS installs no other programs.
+# Installs one of: winget itself (Winget), the runtimes (Redists), the image viewer (ImageGlass) - all three as the
+# signed-in user, elevated - or the glass taskbar (TranslucentTB; NON-elevated, it lives in the user profile).
+# MoonOS installs no other programs.
 #
 # winget installs each runtime when it is available: current version, installer checked against the hash in
 # Microsoft's package list. Without winget, or when it fails, the direct download below is used instead.
@@ -14,7 +15,7 @@
 #   -Attempt      set by this script when it starts itself again; not for the command line.
 
 param(
-    [Parameter(Mandatory)][ValidateSet('TranslucentTB', 'Redists')][string]$App,
+    [Parameter(Mandatory)][ValidateSet('Winget', 'Redists', 'ImageGlass', 'TranslucentTB')][string]$App,
     [switch]$VerifyOnly,
     [int]$Attempt = 1
 )
@@ -60,8 +61,73 @@ function Assert-Installed([string[]]$Candidates) {
 $github = @{ 'User-Agent' = 'MoonOS' }
 
 try {
-    Write-Output "Downloading $App..."
+    Write-Output "Installing $App..."
     switch ($App) {
+        'Winget' {
+            # winget itself, before anything is installed through it. LTSC ships without it, and the Store option
+            # (wsreset -i) only brings it some time later. It comes from the winget-cli GitHub release, in the way
+            # Microsoft documents for Windows without the Store: the bundle, its dependency packages, the licence file.
+            $have = Get-Command winget.exe -ErrorAction SilentlyContinue
+            $works = $false
+            if ($have -and -not $VerifyOnly) { try { $version = & $have.Source --version; $works = $LASTEXITCODE -eq 0 } catch {} }
+            if ($works) { Write-Output "winget $version is already on this PC." }
+            else {
+                $rel = Invoke-RestMethod 'https://api.github.com/repos/microsoft/winget-cli/releases/latest' -Headers $github
+                $got = @{}
+                foreach ($pattern in '*.msixbundle', 'DesktopAppInstaller_Dependencies.zip', '*_License1.xml') {
+                    $asset = $rel.assets | Where-Object { $_.name -like $pattern } | Select-Object -First 1
+                    if (-not $asset) { throw "No $pattern in the latest winget release." }
+                    $got[$pattern] = Get-File $asset.browser_download_url $asset.name
+                    Assert-Hash $got[$pattern] ($asset.digest -replace '^sha256:', '')
+                }
+                $f = $got['*.msixbundle']
+                Assert-Publisher $f 'O=Microsoft Corporation'
+                $depDir = Join-Path $tmp 'deps'
+                Expand-Archive -Path $got['DesktopAppInstaller_Dependencies.zip'] -DestinationPath $depDir -Force
+                $deps = @(Get-ChildItem -LiteralPath $depDir -Recurse -File | Where-Object { $_.Directory.Name -eq 'x64' } | ForEach-Object FullName)
+                if (-not $deps) { throw 'No x64 dependency packages in the winget release.' }
+                foreach ($d in $deps) { Assert-Publisher $d 'O=Microsoft Corporation' }
+                if (-not $VerifyOnly) {
+                    # For the signed-in user now, so the steps after this one can use it...
+                    try { Add-AppxPackage -Path $f -DependencyPath $deps -ForceApplicationShutdown }
+                    catch { Write-Output "winget could not be registered for this user directly: $($_.Exception.Message)" }
+                    # ...and for every account, with the licence.
+                    try { Add-AppxProvisionedPackage -Online -PackagePath $f -DependencyPackagePath $deps -LicensePath $got['*_License1.xml'] | Out-Null }
+                    catch { Write-Output "winget could not be provisioned for other accounts: $($_.Exception.Message)" }
+                    Assert-Installed "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
+                }
+            }
+        }
+        'ImageGlass' {
+            # The image viewer. LTSC has no Photos app, and ImageGlass is open source (GPL-3.0). winget installs its
+            # MSIX package; the same package from the project's GitHub release is the fallback.
+            $viaWinget = -not $VerifyOnly -and (Install-WithWinget 'DuongDieuPhap.ImageGlass')
+            if (-not $viaWinget) {
+                $rel = Invoke-RestMethod 'https://api.github.com/repos/d2phap/ImageGlass/releases/latest' -Headers $github
+                $asset = $rel.assets | Where-Object { $_.name -like 'ImageGlass_*_win-x64.msix' } | Select-Object -First 1
+                if (-not $asset) { throw 'No x64 MSIX package in the latest ImageGlass release.' }
+                $f = Get-File $asset.browser_download_url $asset.name
+                Assert-Hash $f ($asset.digest -replace '^sha256:', '')
+                Assert-Publisher $f 'CN=Duong Dieu Phap,'
+                if (-not $VerifyOnly) { Add-AppxPackage -Path $f }
+            }
+            if (-not $VerifyOnly) {
+                # The package's app execution alias: a fixed path that survives updates (the package folder is versioned).
+                $alias = "$env:LOCALAPPDATA\Microsoft\WindowsApps\ImageGlass.exe"
+                Assert-Installed $alias
+                # ImageGlass registers no file types itself, so it gets a ProgId here, and that becomes the default
+                # for the common image types. See ASSOC.ps1 for how, and for what happens if Windows refuses.
+                $progId = 'MoonOS.ImageGlass'
+                $class = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("Software\Classes\$progId")
+                $class.CreateSubKey('DefaultIcon').SetValue('', '%SystemRoot%\System32\imageres.dll,-72', 'ExpandString')
+                $open = $class.CreateSubKey('shell\open')
+                $open.SetValue('FriendlyAppName', 'ImageGlass')
+                $open.CreateSubKey('command').SetValue('', ('"{0}" "%1"' -f $alias))
+                $class.Close()
+                . (Join-Path $here 'ASSOC.ps1')
+                Set-FileDefault -ProgId $progId -Extension '.jpg', '.jpeg', '.jpe', '.jfif', '.png', '.gif', '.bmp', '.dib', '.webp', '.tif', '.tiff', '.ico'
+            }
+        }
         'Redists' {
             # The runtimes games and apps expect to find, so nothing has to stop and install one later:
             # every Visual C++ runtime from 2005 on (both bitnesses), the .NET 10 desktop runtime, and the old

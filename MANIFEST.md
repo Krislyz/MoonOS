@@ -280,6 +280,16 @@ P3A analytics, the usage ping and Web Discovery off. Policy names are taken from
 
 ## Programs
 
-MoonOS installs no programs besides the chosen browser, the runtimes, simplewall and TranslucentTB. The app pages (Steam, Discord and the rest) were removed.
+MoonOS installs no programs besides winget, the chosen browser, the runtimes, simplewall, ImageGlass and TranslucentTB. The app pages (Steam, Discord and the rest) were removed.
+
+winget is installed first, always, unless it already works: the App Installer bundle, its x64 dependency packages and the licence file from the latest `microsoft/winget-cli` GitHub release, each checked against the SHA-256 GitHub lists, the packages also against Microsoft's signature. It is added for the signed-in user and provisioned for every account.
+
+ImageGlass (optional, on by default) is installed by winget as its MSIX package; the same package from the `d2phap/ImageGlass` GitHub release, checked by SHA-256 and signature, is the fallback.
+
+### File defaults
+
+ImageGlass registers no file types itself. MoonOS gives it the ProgId `MoonOS.ImageGlass` under `HKCU\Software\Classes`, pointing at the package's app execution alias (`%LOCALAPPDATA%\Microsoft\WindowsApps\ImageGlass.exe`, a path that survives updates), and makes that the default for `.jpg .jpeg .jpe .jfif .png .gif .bmp .dib .webp .tif .tiff .ico`.
+
+Windows keeps each default in `HKCU\...\Explorer\FileExts\<ext>\UserChoice` with a hash, and ignores an entry whose hash is wrong. `ASSOC.ps1` computes that hash. It is not a documented interface. On build 26100.9974 the hash reproduced seven defaults Windows itself had written, and a default written with it was honoured while one with a wrong hash was not. If a later build changes the scheme, Windows ignores the entry and asks "How do you want to open this file?" once; nothing else changes.
 
 simplewall is fetched from its GitHub releases, newest first and pre-releases included (it offers those to every user as a normal update anyway), checked against the SHA-256 GitHub lists; the bundled 3.8.7 installer is the fallback.

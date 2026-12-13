@@ -61,10 +61,12 @@ AME Wizard allows at most 4 options on a page (3 with a note line, 2 with two), 
 | Updates | Install Microsoft Store | on | For LTSC editions, which ship without it. |
 | Updates | Install every language font | on | About 210 MB from Microsoft's CDN, a few seconds. See "Fonts". |
 | Firewall and looks | Glass taskbar | on | Installs TranslucentTB, a small open-source tray program, preset to blurred glass with a navy tint. Dark mode and the MoonOS colours are always applied. |
+| Firewall and looks | ImageGlass as the default image viewer | on | Open source. LTSC has no Photos app. Made the default for jpg, png, gif, bmp, webp, tif and ico; see "File defaults" in `MANIFEST.md`. |
 | Network | Install simplewall with the MoonOS preset | on | Outbound open, inbound prompts, Windows telemetry blocked. |
 | Edge | Remove Edge and keep WebView2, remove both, or keep both | remove Edge, keep WebView2 | Without WebView2, apps built on it stop working (Xbox app, Photos editor, Teams and others). A kept Edge is debloated by policy. A kept WebView2 fetches no experiments from Microsoft; DRM video in WebView2 apps keeps working. |
 | Stream audio fix | Yes or no | yes | Known Windows bug: apps built on WebView2 can be silent when their window is streamed or recorded (Discord, OBS). The fix makes WebView2 play app sound from its main process, at the cost of its audio sandbox. No effect when WebView2 is removed. |
 | Browser (two pages) | Waterfox, Firefox, Brave (debloated) on the first; LibreWolf, Ungoogled Chromium, Opera or none on the second, reached through "Another browser" | Waterfox | Downloaded from its maker and checked before it runs. If it cannot be installed, ungoogled Chromium with DuckDuckGo is installed instead. |
+| winget | No question; always installed | | LTSC ships without it. Taken from the winget-cli GitHub release (bundle, dependencies, licence), SHA-256 and Microsoft signature checked. Skipped when winget already works. |
 | Runtimes | No question; always installed | | Every Visual C++ runtime from 2005 to 2022 (32 and 64 bit), the .NET 10 desktop runtime and the DirectX June 2010 libraries, so games and apps do not stop to install them. Through winget where it exists, otherwise straight from Microsoft, signature checked. |
 | Connectivity | Windows check, or private check | Windows | The private check answers the Windows connectivity probe locally, so nothing goes to Microsoft. Public Wi-Fi login pages then no longer open by themselves. |
 
@@ -131,7 +133,8 @@ src/playbook/Configuration/custom.yml what runs, in order
 src/playbook/Executables/             PRECHECK.ps1 checks the install age and switches the edition;
                                       Apply-MoonOS.ps1 does the work; RUN.ps1 passes it the chosen options;
                                       BROWSER.ps1 installs the chosen browser (winget first, checked direct download as fallback);
-                                      APPS.ps1 installs the runtimes and the glass taskbar; WINGET.ps1 is their shared helper;
+                                      APPS.ps1 installs winget, the runtimes, ImageGlass and the glass taskbar; WINGET.ps1 is their shared helper;
+                                      ASSOC.ps1 makes a program the default for file types;
                                       RemoveMSEdge\ holds the Edge and WebView2 removal scripts;
                                       WALLPAPER.ps1 sets moonos-wallpaper.png as the desktop background;
                                       FIREWALL.ps1 installs simplewall and writes the preset;

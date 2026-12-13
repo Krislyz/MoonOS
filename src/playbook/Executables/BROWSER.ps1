@@ -36,7 +36,7 @@ $ua   = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
 
 function Get-File([string]$Url, [string]$Name) {
     $path = Join-Path $tmp $Name
-    Write-Host "Downloading $Name"   # Write-Host: the function returns the path. Shown in the status window.
+    Write-Host "Downloading $Name"   # Write-Host: the function returns the path
     & curl.exe -LSs --fail --connect-timeout 15 --retry 4 --retry-delay 2 -A $ua $Url -o $path
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $path)) { throw "Download failed: $Url" }
     return $path

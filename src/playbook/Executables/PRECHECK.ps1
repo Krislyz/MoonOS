@@ -36,6 +36,9 @@ $log   = 'C:\Windows\MoonOS\precheck.log'
 Remove-Item -LiteralPath $abort -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path (Split-Path $log) -ErrorAction SilentlyContinue | Out-Null
 
+# One number per stage, for the status lines in custom.yml (see STAGE.ps1).
+function Stage([int]$n) { if ($env:MOONOS_STAGE) { Add-Content -LiteralPath $env:MOONOS_STAGE -Value $n -ErrorAction SilentlyContinue } }
+Stage 1
 function Note([string]$Text) {
     Write-Output $Text
     Add-Content -LiteralPath $log -Value ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Text) -Encoding UTF8 -ErrorAction SilentlyContinue
@@ -78,6 +81,7 @@ if ($ageDays -gt $MaxAgeDays) {
 #     Not counted: Defender definitions (there is a new one every few hours), feature upgrades (MoonOS pins
 #     the version anyway), optional updates and drivers.
 # ---------------------------------------------------------------------------------------------
+Stage 2
 if (-not $SkipUpdateCheck) {
     if ((Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or
         (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')) {
@@ -140,6 +144,7 @@ if (-not $SkipUpdateCheck) {
         $manual = 'Install them in Settings > Windows Update, restart, then run MoonOS again. MoonOS itself changed nothing.'
         if ($NoUpdateInstall) { Stop-MoonOS "MoonOS did not run. Windows still has $($pending.Count) update(s) to install:`r`n  - $list`r`n$manual" }
         Note "Windows still has $($pending.Count) update(s) to install:`r`n  - $list"
+        Stage 3
         Note 'Installing them now. This can take half an hour or more; the PC is not stuck.'
         $wu = Invoke-WindowsUpdate $true 120
         $result = @($wu.Out | Where-Object { $_ -like '::result *' }) | Select-Object -Last 1
@@ -176,6 +181,7 @@ function Finish {
 #     A restore point brings back system files and the registry. It does not bring back removed Store apps or
 #     the edition, and it is no substitute for Revert-MoonOS.ps1.
 # ---------------------------------------------------------------------------------------------
+Stage 4
 if (-not $SkipRestorePoint) {
     $srKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
     $oldFrequency = $null
@@ -201,6 +207,7 @@ if (-not $SkipRestorePoint) {
 # ---------------------------------------------------------------------------------------------
 # 2. Edition
 # ---------------------------------------------------------------------------------------------
+Stage 5
 if (-not $ConvertEdition) { Note 'Edition left as it is (not asked to convert).'; Finish }
 
 if ($edition -match '^IoTEnterprise|EnterpriseS') { Note "$edition is already an IoT Enterprise or LTSC edition; nothing to convert."; Finish }

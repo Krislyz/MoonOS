@@ -36,9 +36,9 @@ without the 7 day install age limit, for trying it again and again on a test VM.
 4. Reboot when it finishes, then turn Tamper Protection back on. MoonOS turns real-time protection back on
    itself, before it installs any program; Tamper Protection is the one switch Windows does not let a script set.
 
-While MoonOS runs, a small window in the corner of the screen shows what it is doing right now: the lines the
-scripts print, and how long ago the last one came. Downloads and installers print nothing while they run, so a
-quiet minute there is normal. The window closes itself at the end; closing it by hand stops nothing.
+While MoonOS runs, AME Wizard's status line names the stage it is in: the Windows Update check, the restore point,
+each group of settings, each download and each group of runtimes. A stage that does not apply (no updates missing,
+Edge kept) passes by in a moment.
 
 Everything the install steps print is also written to `C:\Windows\MoonOS\install.log`.
 
@@ -139,7 +139,7 @@ src/playbook/Executables/             PRECHECK.ps1 checks the install age and sw
                                       BROWSER.ps1 installs the chosen browser (winget first, checked direct download as fallback);
                                       APPS.ps1 installs winget, the runtimes, ImageGlass and the glass taskbar; WINGET.ps1 is their shared helper;
                                       ASSOC.ps1 makes a program the default for file types;
-                                      STATUS.ps1 is the status window shown while MoonOS runs;
+                                      STAGE.ps1 lets the status line follow a long script stage by stage;
                                       RemoveMSEdge\ holds the Edge and WebView2 removal scripts;
                                       WALLPAPER.ps1 sets moonos-wallpaper.png as the desktop background;
                                       FIREWALL.ps1 installs simplewall and writes the preset;

@@ -161,7 +161,9 @@ function Write-Log {
     if (-not $DryRun) { Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8 }
 }
 
-function Section { param([string]$Title) Write-Log ('=' * 8 + ' ' + $Title) 'HEAD' }
+# The number is the stage for the status lines in MoonOS's custom.yml (see STAGE.ps1); it does nothing elsewhere.
+function Set-Stage { param([int]$n) if ($env:MOONOS_STAGE) { Add-Content -LiteralPath $env:MOONOS_STAGE -Value $n -ErrorAction SilentlyContinue } }
+function Section { param([string]$Title, [int]$Stage) Write-Log ('=' * 8 + ' ' + $Title) 'HEAD'; if ($Stage) { Set-Stage $Stage } }
 
 function Convert-RegPath {
     # Accepts 'HKLM\...', 'HKCU\...', 'HKCR\...', 'HKU\...' and returns @{ Provider='HKLM:\...'; Native='HKEY_LOCAL_MACHINE\...' }
@@ -358,7 +360,7 @@ function Save-State {
 # 1. Preflight and backup
 # ============================================================================================
 if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $RegDir | Out-Null }
-Section 'Preflight'
+Section 'Preflight' 1
 
 if (-not $DryRun) {
     Write-Log "Backup folder: $BackupDir"
@@ -396,7 +398,7 @@ if (-not $DryRun -and (Test-Path $defaultNtuser)) {
 # ============================================================================================
 # 2. Telemetry and diagnostic data
 # ============================================================================================
-Section 'Telemetry and diagnostic data'
+Section 'Telemetry and diagnostic data' 2
 $S = 'tweaks/privacy/telemetry/disallow-data-collection.yml'
 Set-Svc 'DiagTrack' 4 -Stop -Source 'atlas/services.yml'
 # Inventory and Compatibility Appraisal service. Atlas removes the appraiser component outright; on LTSC the service
@@ -508,7 +510,7 @@ Set-Reg 'HKCU\Software\Policies\Microsoft\office\16.0\common' 'qmenable' 0 -Sour
 # ============================================================================================
 # 3. Privacy
 # ============================================================================================
-Section 'Privacy'
+Section 'Privacy' 3
 $S = 'tweaks/privacy/advertising/disable-advertising-info.yml'
 Set-Reg 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo' 'Enabled' 0 -Source $S
 Set-Reg 'HKLM\Software\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy' 1 -Source $S
@@ -633,7 +635,7 @@ Set-Reg 'HKLM\SOFTWARE\Microsoft\WindowsSelfHost\UI\Visibility' 'HideInsiderPage
 # ============================================================================================
 # 4. Outbound channel closure
 # ============================================================================================
-Section 'Outbound channel closure'
+Section 'Outbound channel closure' 4
 
 # Windows Update: notify only, no auto reboot, no feature updates past the installed version, no peering
 $S = 'Disable Automatic Updates (default).cmd'
@@ -762,7 +764,7 @@ Invoke-Native 'netsh' 'interface teredo set state disabled' -Source 'Microsoft m
 # ============================================================================================
 # 5. Defender local-only
 # ============================================================================================
-Section 'Defender local-only'
+Section 'Defender local-only' 5
 if ($DryRun) {
     Write-Log 'Set-MpPreference: MAPSReporting 0, SubmitSamplesConsent 2, PUAProtection 1' 'DRY'
 } elseif ($tamper) {
@@ -791,7 +793,7 @@ Remove-RegValue 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' 'SecurityHe
 # ============================================================================================
 # 6. Performance
 # ============================================================================================
-Section 'Performance'
+Section 'Performance' 6
 Set-Reg 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'SystemResponsiveness' 10 -Source 'tweaks/performance/config-mmcss.yml'
 Set-Reg 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl' 'Win32PrioritySeparation' 38 -Source 'tweaks/performance/system/win32-priority-separation.yml'
 $S = 'tweaks/performance/disable-fth.yml'
@@ -843,7 +845,7 @@ if (-not $DryRun) {
 # ============================================================================================
 # 7. Network hardening
 # ============================================================================================
-Section 'Network hardening'
+Section 'Network hardening' 7
 $S = 'AtlasModules/Scripts/ScriptWrappers/DisableFileSharing.ps1'
 if (-not $DryRun) {
     foreach ($b in (Get-NetAdapterBinding -ErrorAction SilentlyContinue | Where-Object { $_.ComponentID -in 'ms_msclient', 'ms_server', 'ms_lltdio', 'ms_rspndr', 'ms_lldp' -and $_.Enabled })) {
@@ -896,7 +898,7 @@ if (-not $DryRun) {
 # 8. Isolation-reducing tweaks (opt out with -SkipIsolationTweaks)
 # ============================================================================================
 if (-not $SkipIsolationTweaks) {
-    Section 'Isolation-reducing tweaks'
+    Section 'Isolation-reducing tweaks' 8
     $S = 'tweaks/performance/system/disable-service-host-split.yml'
     if (-not $DryRun) {
         Backup-RegKey 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services'
@@ -936,7 +938,7 @@ if (-not $SkipIsolationTweaks) {
 # ============================================================================================
 # 9. Power
 # ============================================================================================
-Section 'Power'
+Section 'Power' 9
 Set-Reg 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 0 -Source 'tweaks/scripts/script-power.yml (Fast Startup off)'
 if (-not $KeepHibernation) {
     $S = 'Disable Hibernation (default).cmd'
@@ -1001,7 +1003,7 @@ if (-not $SkipPowerScheme) {
 # 10. Quality of life (opt out with -SkipQol)
 # ============================================================================================
 if (-not $SkipQol) {
-    Section 'Quality of life'
+    Section 'Quality of life' 10
     $S = 'tweaks/qol/visual-effects.yml'
     Set-Reg 'HKCU\Control Panel\Desktop' 'FontSmoothing' '2' -Type String -Source $S
     Set-Reg 'HKCU\Control Panel\Desktop' 'UserPreferencesMask' '9012038010000000' -Type Binary -Source $S
@@ -1199,7 +1201,7 @@ if (-not $SkipQol) {
 #      The colours come from the MoonOS mark and wallpaper: accent #3E5FBF, shading down to the navy of the
 #      wallpaper. Written for the signed-in user and for accounts created later.
 # ============================================================================================
-Section 'Look'
+Section 'Look' 11
 $S = 'MoonOS theme'
 $personalize = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 Set-Reg $personalize 'AppsUseLightTheme' 0 -Source $S
@@ -1227,7 +1229,7 @@ Set-Reg 'HKLM\SOFTWARE\Microsoft\Windows\Dwm' 'ForceEffectMode' 2 -Source $S
 #      IoT Enterprise it takes Windows down to what LTSC has, plus the Store and the everyday tools
 #      (Notepad, Paint, Photos, Calculator, Snipping Tool, Terminal, Media Player, Camera).
 # ============================================================================================
-Section 'Consumer apps and leftovers'
+Section 'Consumer apps and leftovers' 12
 $S = 'atlas/appx.yml, extended with what LTSC does not ship'
 $bloat = @(
     # Microsoft promotions and services
@@ -1327,7 +1329,7 @@ if ($edition -notmatch 'EnterpriseS') {
 # ============================================================================================
 # 11. Optional: Core Isolation, Edge removal, fonts, Store
 # ============================================================================================
-Section 'Optional items'
+Section 'Optional items' 13
 # LTSC has no Xbox Game Bar, but Windows still fires its URL protocols whenever a game starts, which pops
 # "You'll need a new app to open this ms-gameoverlay link" every time. Point the protocols at a no-op and turn
 # Game DVR off so nothing asks for the overlay in the first place.
@@ -1377,6 +1379,7 @@ if ($DisableCoreIsolation) {
     Set-Reg 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard' 'EnableVirtualizationBasedSecurity' 0 -Source $S
 } else { Write-Log 'Core Isolation left as is (pass -DisableCoreIsolation to turn it off)' }
 
+Set-Stage 14
 if (-not $KeepEdge) {
     # ShadowWhisperer/Remove-MS-Edge, bundled with the two files it needs so nothing is downloaded; each script
     # checks the SHA-256 of those files itself. Edge.bat removes Edge only, Both.bat also removes WebView2.
@@ -1478,6 +1481,7 @@ if ($KeepEdge -or -not $RemoveWebView) {
     } else { Write-Log 'WebView2 audio left as Windows ships it (pass -WebViewAudioFix to apply the stream audio fix)' }
 }
 
+Set-Stage 15
 if (-not $SkipFonts) {
     if ($DryRun) { Write-Log "Would add every Language.Fonts.* capability that is not present (Microsoft's CDN first, Windows Update for whatever is left)" 'DRY' }
     else {
@@ -1571,6 +1575,7 @@ if (-not $SkipFonts) {
     }
 }
 
+Set-Stage 16
 if ($InstallStore) {
     if ($DryRun) { Write-Log 'Would run wsreset -i' 'DRY' } else { Invoke-Native 'wsreset.exe' '-i' -Source 'Microsoft Store on LTSC' }
 }
@@ -1578,7 +1583,7 @@ if ($InstallStore) {
 # ============================================================================================
 # Wrap up
 # ============================================================================================
-Section 'Wrap up'
+Section 'Wrap up' 17
 # Logged so a run shows whether the restore point from PRECHECK.ps1 outlived these changes. On the first real run
 # it was gone after the restart, with shadow storage nowhere near full; the cause is not known yet.
 try { Write-Log ('Restore points now: ' + (@(Get-ComputerRestorePoint -ErrorAction Stop | ForEach-Object { "$($_.SequenceNumber) $($_.Description)" }) -join '; ')) }

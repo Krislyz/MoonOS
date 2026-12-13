@@ -33,7 +33,7 @@ $ua   = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
 
 function Get-File([string]$Url, [string]$Name) {
     $path = Join-Path $tmp $Name
-    Write-Host "Downloading $Name"   # Write-Host: the function returns the path. Shown in the status window.
+    Write-Host "Downloading $Name"   # Write-Host: the function returns the path
     & curl.exe -LSs --fail --connect-timeout 15 --retry 4 --retry-delay 2 -A $ua $Url -o $path
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $path)) { throw "Download failed: $Url" }
     return $path
@@ -61,6 +61,8 @@ function Assert-Installed([string[]]$Candidates) {
     Write-Output "Installed: $found"
 }
 $github = @{ 'User-Agent' = 'MoonOS' }
+# One number per stage, for the status lines in custom.yml (see STAGE.ps1).
+function Stage([int]$n) { if ($env:MOONOS_STAGE) { Add-Content -LiteralPath $env:MOONOS_STAGE -Value $n -ErrorAction SilentlyContinue } }
 
 try {
     Write-Output "Installing $App..."
@@ -74,6 +76,7 @@ try {
             if ($have -and -not $VerifyOnly) { try { $version = & $have.Source --version; $works = $LASTEXITCODE -eq 0 } catch {} }
             if ($works) { Write-Output "winget $version is already on this PC." }
             else {
+                Stage 2
                 $rel = Invoke-RestMethod 'https://api.github.com/repos/microsoft/winget-cli/releases/latest' -Headers $github
                 $got = @{}
                 foreach ($pattern in '*.msixbundle', 'DesktopAppInstaller_Dependencies.zip', '*_License1.xml') {
@@ -90,6 +93,7 @@ try {
                 if (-not $deps) { throw 'No x64 dependency packages in the winget release.' }
                 foreach ($d in $deps) { Assert-Publisher $d 'O=Microsoft Corporation' }
                 if (-not $VerifyOnly) {
+                    Stage 3
                     # For the signed-in user now, so the steps after this one can use it...
                     try { Add-AppxPackage -Path $f -DependencyPath $deps -ForceApplicationShutdown }
                     catch { Write-Output "winget could not be registered for this user directly: $($_.Exception.Message)" }
@@ -162,6 +166,7 @@ try {
             $n = 0; $bad = @()
             foreach ($r in $redists) {
                 $n++
+                Stage $n   # custom.yml groups these: 1-2, 3-6, 7-12, 13, 14
                 Write-Host "$($r.Name) ($n of $($redists.Count))"
                 if (-not $VerifyOnly -and $r.Id -and (Install-WithWinget $r.Id -Minutes 10)) { continue }
                 try {

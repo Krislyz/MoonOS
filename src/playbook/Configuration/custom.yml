@@ -10,8 +10,9 @@ actions:
   # ---------------------------------------------------------------------------------------------
   # 0. Precheck. Stops MoonOS on an install older than a week, installs Windows updates that are still
   #    outstanding (then restarts and stops), and switches the edition to IoT Enterprise (always; there is no option).
-  #    To stop, it writes Executables\moonos.abort; every script below exits when that file exists, so the
-  #    rest of the playbook then changes nothing.
+  #    To stop, it writes Executables\moonos.abort. The wait it is in then ends with a non-zero exit code and
+  #    halts the playbook (handleExitCodes), so AME Wizard stops right there. Every script below also exits
+  #    when that file exists: should the halt ever not work, the rest of the playbook still changes nothing.
   # ---------------------------------------------------------------------------------------------
   # A long script runs in the background and reports the stage it is in; the playbook shows one status line per stage
   # and waits for it with STAGE.ps1 (the reason and the details are in that file). -Until N returns when the script
@@ -26,42 +27,47 @@ actions:
     runas: currentUserElevated
   - !powerShell:
     command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 2
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 2; exit $LASTEXITCODE
     exeDir: true
     wait: true
     runas: currentUserElevated
+    handleExitCodes: {'!0': halt}
     weight: 2
   - !writeStatus: {status: 'Checking Windows Update'}
   - !powerShell:
     command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 3
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 3; exit $LASTEXITCODE
     exeDir: true
     wait: true
     runas: currentUserElevated
+    handleExitCodes: {'!0': halt}
     weight: 5
   - !writeStatus: {status: 'Installing updates'}
   - !powerShell:
     command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 4
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 4; exit $LASTEXITCODE
     exeDir: true
     wait: true
     runas: currentUserElevated
+    handleExitCodes: {'!0': halt}
     weight: 13
   - !writeStatus: {status: 'Creating restore point'}
   - !powerShell:
     command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 5
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck -Until 5; exit $LASTEXITCODE
     exeDir: true
     wait: true
     runas: currentUserElevated
+    handleExitCodes: {'!0': halt}
     weight: 5
   - !writeStatus: {status: 'Switching edition'}
   - !powerShell:
     command: |
-      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\STAGE.ps1 -Name precheck; exit $LASTEXITCODE
     exeDir: true
     wait: true
     runas: currentUserElevated
+    handleExitCodes: {'!0': halt}
     weight: 5
 
   - !writeStatus: {status: 'Reading your choices'}

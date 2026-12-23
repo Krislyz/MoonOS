@@ -6,8 +6,8 @@
 #   2. With -ConvertEdition, switch Windows to IoT Enterprise, the edition MoonOS is built for. There every
 #      privacy policy is honoured; Home and Pro ignore some of them (diagnostic data level 0, for one).
 #
-# When MoonOS must not go on, this writes moonos.abort next to itself. RUN.ps1, BROWSER.ps1, FIREWALL.ps1 and
-# WALLPAPER.ps1 exit at once when that file exists, so the rest of the playbook changes nothing.
+# When MoonOS must not go on, this writes moonos.abort next to itself. STAGE.ps1 then makes the playbook halt
+# (see there). As a second line, every other script exits at once when that file exists.
 #
 # The edition switch only installs Microsoft's generic key for the target edition. It does not activate Windows:
 # afterwards Windows needs an IoT Enterprise licence, and a Home or Pro licence does not carry over.

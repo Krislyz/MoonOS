@@ -83,8 +83,10 @@ if ($ageDays -gt $MaxAgeDays) {
 # ---------------------------------------------------------------------------------------------
 Stage 2
 if (-not $SkipUpdateCheck) {
-    if ((Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or
-        (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')) {
+    $flags = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired',
+                'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') | Where-Object { Test-Path $_ }
+    if ($flags) {
+        Note "Restart pending, by: $($flags -join '; ')"   # the log names the key; the message stays short
         Stop-MoonOS 'MoonOS did not run. Windows is waiting for a restart to finish installing updates. Restart the PC, then run MoonOS again. Nothing was changed.'
     }
     # The script prints '::searched' once the search itself has worked, so that a search that failed is not

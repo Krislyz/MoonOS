@@ -34,7 +34,7 @@ Stores update themselves from the latter, so the version in `playbook.conf` must
 1. Clean install Windows 11 24H2 or newer (build 26100.1742 at the lowest; there is no upper limit) with a local account. Any edition works: Home, Pro, Enterprise,
    IoT Enterprise and IoT Enterprise LTSC. MoonOS is built for IoT Enterprise, the current release and LTSC alike.
 2. Install your drivers and run Windows Update until nothing is pending. MoonOS checks this itself. If updates are still outstanding it installs them, restarts the PC and asks you to run it again; while a restart is pending it refuses to start. Do this within a week: MoonOS refuses
-   to run on an install that is more than 7 days old, so that nothing from earlier use is carried over.
+   to run on an install that is more than 7 days old, so that nothing from earlier use is carried over. AME Wizard's requirements page asks for a fresh install as well: it wants one of at most 40 hours, and lets you click past that; the 7 days cannot be skipped.
 3. Open AME Wizard, drag `MoonOS.apbx` onto it and follow the pages. It will ask you to turn off the Windows
    Security toggles first; Tamper Protection has to be off for the Defender settings to apply.
 4. Reboot when it finishes, then turn Tamper Protection back on. MoonOS turns real-time protection back on

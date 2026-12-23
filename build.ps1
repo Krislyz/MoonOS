@@ -2,7 +2,8 @@
 # An .apbx is a zip encrypted with the fixed password "malte"; that is AME's convention, not a secret.
 #
 #   .\build.ps1            builds MoonOS.apbx next to this script
-#   .\build.ps1 -Test      also lifts the 7 day install age limit, for trying it again and again on a test VM
+#   .\build.ps1 -Test      also lifts the install age limits (the 7 days of PRECHECK.ps1 and AME Wizard's own
+#                          FreshInstall requirement), for trying it again and again on a test VM
 
 param([switch]$Test)
 
@@ -31,6 +32,11 @@ try {
         $text = [IO.File]::ReadAllText($yml)
         if ($text -notmatch 'PRECHECK\.ps1') { throw 'custom.yml no longer calls PRECHECK.ps1; -Test has nothing to change.' }
         [IO.File]::WriteAllText($yml, $text.Replace('PRECHECK.ps1', 'PRECHECK.ps1 -MaxAgeDays 99999'))
+        $conf = Join-Path $stage 'playbook.conf'
+        $text = [IO.File]::ReadAllText($conf)
+        $fresh = '<Requirement>FreshInstall</Requirement>'
+        if (-not $text.Contains($fresh)) { throw 'playbook.conf no longer has the FreshInstall requirement; -Test has nothing to remove.' }
+        [IO.File]::WriteAllText($conf, $text.Replace($fresh, ''))
     }
     if (Test-Path $out) { Remove-Item $out -Force }
     Push-Location $stage

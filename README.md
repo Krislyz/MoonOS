@@ -82,7 +82,7 @@ AME Wizard allows at most 4 options on a page (3 with a note line, 2 with two), 
 
 ![MoonOS Store](branding/moonos-store.png)
 
-MoonOS installs no programs for you. It leaves a small picker instead: **MoonOS Store** in the Start menu
+MoonOS installs no programs for you. It leaves a small picker instead: **MoonOS Store** in the Start menu and on the desktop
 (`C:\Program Files\MoonOS\MoonOS Store.exe`). Tick programs, press Install. It also updates and removes them.
 
 - 142 programs in 16 categories, and a Recommended page with one good pick for each everyday need.
@@ -162,7 +162,7 @@ Run it from an elevated PowerShell and reboot. It does not undo: simplewall (use
 (pick another in Settings), the Game Bar presence writer registration, removed apps and OneDrive (reinstall them
 from the Microsoft Store or their makers), Edge and WebView2 (`-ReinstallEdge` brings Edge back), the edition
 switch (enter your own product key in Settings to go back), the MoonOS Store (delete `C:\Program Files\MoonOS`
-and its Start menu shortcut), and the block on Outlook, Dev Home and Teams being reinstalled by Windows Update. Fonts stay unless you pass `-RemoveFonts`.
+and its Start menu and desktop shortcuts), and the block on Outlook, Dev Home and Teams being reinstalled by Windows Update. Fonts stay unless you pass `-RemoveFonts`.
 
 ## Layout
 

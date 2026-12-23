@@ -193,7 +193,7 @@ try {
         'Store' {
             # The MoonOS Store (src\store in the repository): one exe, built with the playbook. It goes under
             # Program Files, where only administrators can change it - it asks for administrator rights itself
-            # when it installs a program - with a Start menu shortcut for every account.
+            # when it installs a program - with a Start menu and a desktop shortcut for every account.
             $src = Join-Path $here 'MoonOS Store.exe'
             if (-not (Test-Path -LiteralPath $src)) { throw 'MoonOS Store.exe is not in the playbook.' }
             if ($VerifyOnly) { Write-Output 'MoonOS Store.exe is in the playbook. Nothing installed.' }
@@ -203,8 +203,11 @@ try {
                 Get-Process -Name 'MoonOS Store' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
                 Copy-Item -LiteralPath $src -Destination $dir -Force
                 $exe = Join-Path $dir 'MoonOS Store.exe'
-                $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\MoonOS Store.lnk'))
-                $lnk.TargetPath = $exe; $lnk.WorkingDirectory = $dir; $lnk.Description = 'Install, update and remove programs'; $lnk.Save()
+                # Start menu and desktop, both the all-users ones (the desktop one is where Waterfox puts its own).
+                foreach ($place in 'CommonPrograms', 'CommonDesktopDirectory') {
+                    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath($place)) 'MoonOS Store.lnk'))
+                    $lnk.TargetPath = $exe; $lnk.WorkingDirectory = $dir; $lnk.Description = 'Install, update and remove programs'; $lnk.Save()
+                }
                 Assert-Installed $exe
             }
         }
